@@ -1,0 +1,94 @@
+// DOM helpers and the practice session, shared by the student and admin pages.
+import { score, shuffle } from './quiz.js';
+
+export function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.flat().filter((c) => c != null && c !== false));
+  return node;
+}
+
+export const button = (label, onclick, props = {}) => el('button', { type: 'button', textContent: label, onclick, ...props });
+
+export function math(node) {
+  window.renderMathInElement?.(node, { delimiters: [{ left: '$', right: '$', display: false }], throwOnError: false, trust: false });
+  return node;
+}
+
+// Quiz text is always inserted as text nodes, never as HTML.
+export const rich = (tag, text, props = {}) => math(el(tag, props, text));
+
+export function practice(root, quiz, count, onExit) {
+  const questions = shuffle(quiz.questions).slice(0, count);
+  let index = 0;
+  let total = 0;
+
+  function show() {
+    const q = questions[index];
+    const result = el('div', { className: 'result', role: 'status' });
+    const inputs = [];
+    let body;
+    if (q.type === 'multiple_choice') {
+      body = el('fieldset', {}, el('legend', { className: 'sr' }, 'Chọn một đáp án'),
+        shuffle(q.choices.map((text, i) => ({ text, i }))).map(({ text, i }) => {
+          const input = el('input', { type: 'radio', name: 'choice', value: i });
+          inputs.push(input);
+          return el('label', { className: 'option' }, input, rich('span', text));
+        }));
+    } else {
+      body = el('div', {}, q.statements.map((s, i) => el('fieldset', { className: 'statement' },
+        rich('legend', `${'abcd'[i]}) ${s.text}`),
+        [true, false].map((v) => {
+          const input = el('input', { type: 'radio', name: `s${i}`, value: String(v) });
+          inputs.push(input);
+          return el('label', { className: 'option' }, input, v ? 'Đúng' : 'Sai');
+        }))));
+    }
+    const submit = el('button', { type: 'submit' }, 'Trả lời');
+    const form = el('form', {}, body, submit, result);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const picked = inputs.filter((i) => i.checked);
+      if (picked.length < (q.type === 'multiple_choice' ? 1 : 4)) {
+        result.textContent = 'Hãy trả lời đầy đủ trước.';
+        return;
+      }
+      const answer = q.type === 'multiple_choice' ? Number(picked[0].value) : picked.map((i) => i.value === 'true');
+      const points = score(q, answer, quiz.trueFalseScoring);
+      total += points;
+      inputs.forEach((i) => (i.disabled = true));
+      submit.remove();
+      const verdict = points === 1 ? '✓ Chính xác' : points > 0 ? `◐ Đúng một phần (+${points} điểm)` : '✗ Chưa đúng';
+      result.className = `result ${points === 1 ? 'good' : 'bad'}`;
+      result.replaceChildren(el('strong', {}, verdict));
+      if (q.type === 'multiple_choice') result.append(rich('p', `Đáp án đúng: ${q.choices[q.answer]}`));
+      else result.append(el('ul', {}, q.statements.map((s, i) =>
+        el('li', {}, `${'abcd'[i]}) ${s.answer ? 'Đúng' : 'Sai'} ${s.answer === answer[i] ? '✓ bạn chọn đúng' : '✗ bạn chọn sai'}`))));
+      if (q.explanation) result.append(rich('p', q.explanation));
+      const next = button(index + 1 < questions.length ? 'Câu tiếp theo' : 'Xem điểm', () => {
+        index++;
+        if (index < questions.length) show();
+        else finish();
+      });
+      result.append(next);
+      next.focus();
+    };
+    root.replaceChildren(
+      button('← Thoát', onExit, { className: 'link' }),
+      el('p', {}, `Câu ${index + 1}/${questions.length}`),
+      rich('h2', q.text, { tabIndex: -1 }),
+      form,
+    );
+    root.querySelector('h2').focus();
+  }
+
+  function finish() {
+    root.replaceChildren(
+      el('h2', {}, 'Kết quả'),
+      el('p', { className: 'score' }, `${Math.round(total * 100) / 100} / ${questions.length} điểm`),
+      button('Làm lại', () => practice(root, quiz, count, onExit)),
+      button('Quay lại', onExit, { className: 'link' }),
+    );
+  }
+
+  show();
+}

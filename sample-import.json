@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "quizzes": [
+    {
+      "title": "Phương trình bậc nhất",
+      "subject": "Toán",
+      "topic": "Đại số",
+      "trueFalseScoring": "tiered",
+      "questions": [
+        { "type": "multiple_choice", "text": "Giải $2x = 6$.", "choices": ["$x = 2$", "$x = 3$", "$x = 4$", "$x = \\frac{1}{3}$"], "answer": 1, "explanation": "Chia hai vế cho 2." },
+        { "type": "true_false_4", "text": "Cho hàm số $y = 2x + 1$.", "statements": [
+          { "text": "Hệ số góc bằng 2.", "answer": true },
+          { "text": "Đồ thị đi qua $(0; 0)$.", "answer": false },
+          { "text": "Đồ thị đi qua $(1; 3)$.", "answer": true },
+          { "text": "Hàm số nghịch biến.", "answer": false }
+        ] }
+      ]
+    }
+  ]
+}
