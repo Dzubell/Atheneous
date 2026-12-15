@@ -1,17 +1,65 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut }
+  from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
+import { getFirestore, collection, doc, getDoc, getDocs, runTransaction, writeBatch }
+  from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { validateQuiz, validateImport } from './quiz.js';
 import { el, button, math, rich, practice } from './ui.js';
+import { config } from './config.js';
 
 const root = document.querySelector('main');
+const app = initializeApp(config.firebase);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-async function api(method, path, body) {
-  const res = await fetch(`/api/${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${await window.Clerk.session.getToken()}`, 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
+const CONFLICT = 'Bài vừa được người khác thay đổi. Hãy tải lại trang.';
+const withIds = (quiz) => ({ ...quiz, questions: quiz.questions.map((q) => ({ ...q, id: q.id ?? crypto.randomUUID() })) });
+
+// Quiz docs: { status, data: JSON string, rev }. Same shape the student page already reads.
+// Security is in firestore.rules (admins/{uid}); validation here only keeps data clean.
+async function listQuizzes() {
+  // shortcut: downloads every quiz in full, add a summary index past a few hundred quizzes.
+  const snap = await getDocs(collection(db, 'quizzes'));
+  return snap.docs
+    .map((d) => ({ id: d.id, status: d.data().status, rev: d.data().rev, quiz: JSON.parse(d.data().data) }))
+    .sort((a, b) => a.quiz.title.localeCompare(b.quiz.title, 'vi'));
+}
+
+// One atomic batch: the whole file is saved or nothing is.
+async function importQuizzes(quizzes) {
+  const batch = writeBatch(db);
+  for (const quiz of quizzes)
+    batch.set(doc(db, 'quizzes', crypto.randomUUID()), { status: 'draft', data: JSON.stringify(withIds(quiz)), rev: 1 });
+  await batch.commit();
+}
+
+// change = { status?, quiz? } updates the quiz; change = null deletes it. Quiz and catalog commit together.
+async function save(id, rev, change) {
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'quizzes', id);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Không tìm thấy bài');
+    const cur = snap.data();
+    if (cur.rev !== rev) throw new Error(CONFLICT);
+    const status = change?.status ?? cur.status;
+    const quiz = change?.quiz ?? JSON.parse(cur.data);
+
+    const touchCatalog = (change && status === 'published') || cur.status === 'published';
+    const catRef = doc(db, 'catalog', 'published');
+    const entries = touchCatalog
+      ? JSON.parse((await tx.get(catRef)).data()?.data ?? '[]').filter((e) => e.id !== id)
+      : [];
+
+    if (change) tx.set(ref, { status, data: JSON.stringify(withIds(quiz)), rev: rev + 1 });
+    else tx.delete(ref);
+
+    if (touchCatalog) {
+      if (change && status === 'published') entries.push({ id, title: quiz.title, subject: quiz.subject, topic: quiz.topic, count: quiz.questions.length });
+      const data = JSON.stringify(entries);
+      if (new TextEncoder().encode(data).length > 1_000_000) throw new Error('Danh mục đã đầy');
+      tx.set(catRef, { data });
+    }
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.errors?.join('\n') || data.error || `Lỗi ${res.status}`);
-  return data;
 }
 
 // Runs an action once, disabling its button and reporting failures.
@@ -24,7 +72,7 @@ function act(label, fn, props) {
 }
 
 async function list() {
-  const { quizzes } = await api('GET', 'quizzes');
+  const quizzes = await listQuizzes();
   const file = el('input', { type: 'file', accept: '.json,application/json' });
   file.onchange = () => file.files[0] && importFile(file.files[0]).catch((err) => alert(err.message));
   root.replaceChildren(
@@ -32,7 +80,7 @@ async function list() {
     el('label', {}, 'Nhập JSON: ', file),
     ...quizzes.map((row) => {
       const published = row.status === 'published';
-      const change = async (body) => { await api('PUT', `quizzes/${row.id}`, { updateTime: row.updateTime, ...body }); await list(); };
+      const change = async (body) => { await save(row.id, row.rev, body); await list(); };
       return el('section', { className: 'card' },
         rich('h2', row.quiz.title),
         el('p', {}, `${row.quiz.subject} · ${row.quiz.topic} · ${row.quiz.questions.length} câu · ${published ? 'Đã đăng' : 'Bản nháp'}`),
@@ -41,21 +89,19 @@ async function list() {
         act(published ? 'Gỡ bài' : 'Đăng bài', () => change({ status: published ? 'draft' : 'published' })),
         act('Xóa', async () => {
           if (!confirm(`Xóa vĩnh viễn "${row.quiz.title}"?`)) return;
-          await api('DELETE', `quizzes/${row.id}?updateTime=${encodeURIComponent(row.updateTime)}`);
-          await list();
+          await change(null);
         }));
     }),
   );
 }
 
 async function importFile(file) {
-  const data = JSON.parse(await file.text());
-  const { quizzes, errors } = validateImport(data);
+  const { quizzes, errors } = validateImport(JSON.parse(await file.text()));
   const back = button('← Hủy', () => list(), { className: 'link' });
   if (errors.length) return root.replaceChildren(back, el('h2', {}, 'File có lỗi, chưa lưu gì'), el('pre', {}, errors.join('\n')));
   root.replaceChildren(back, el('h2', {}, `Xem trước ${quizzes.length} bài`),
     ...quizzes.map(summary),
-    act('Lưu thành bản nháp', async () => { await api('POST', 'quizzes', data); await list(); }));
+    act('Lưu thành bản nháp', async () => { await importQuizzes(quizzes); await list(); }));
 }
 
 const summary = (quiz) => el('details', {}, rich('summary', `${quiz.title} (${quiz.questions.length} câu)`),
@@ -135,10 +181,10 @@ function edit(row) {
       row?.status === 'published' && el('p', { className: 'warn' }, 'Bài đã đăng: học sinh sẽ thấy thay đổi ngay khi bạn lưu.'),
       form,
       act('Lưu', async () => {
-        const { errors } = validateQuiz(quiz);
+        const { quiz: clean, errors } = validateQuiz(quiz);
         if (errors.length) throw new Error(errors.join('\n'));
-        if (row) await api('PUT', `quizzes/${row.id}`, { updateTime: row.updateTime, quiz });
-        else await api('POST', 'quizzes', { schemaVersion: 1, quizzes: [quiz] });
+        if (row) await save(row.id, row.rev, { quiz: clean });
+        else await importQuizzes([clean]);
         dirty = false;
         await leave();
       }),
@@ -147,12 +193,20 @@ function edit(row) {
   draw();
 }
 
-async function start() {
-  await window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
-  const bar = document.querySelector('#user');
-  if (!window.Clerk.isSignedIn) return window.Clerk.mountSignIn(root);
-  window.Clerk.mountUserButton(bar);
-  await list();
-}
+const fail = (err) => root.replaceChildren(el('p', { role: 'alert' }, err.message));
 
-window.addEventListener('load', () => start().catch((err) => root.replaceChildren(el('p', { role: 'alert' }, err.message))));
+onAuthStateChanged(auth, async (user) => {
+  const bar = document.querySelector('#user');
+  try {
+    bar.replaceChildren();
+    if (!user)
+      return root.replaceChildren(el('p', {}, 'Đăng nhập để quản lý bài.'),
+        button('Đăng nhập bằng Google', () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => alert(e.message))));
+    bar.append(el('span', {}, user.displayName ?? user.email), button('Đăng xuất', () => signOut(auth), { className: 'link' }));
+    // The rules let a user read only their own admins/{uid}; the real check is in firestore.rules.
+    if (!(await getDoc(doc(db, 'admins', user.uid))).exists())
+      return root.replaceChildren(el('p', { role: 'alert' }, 'Tài khoản này chưa có quyền quản trị.'),
+        el('p', {}, 'Gửi mã này cho chủ dự án: ', el('code', {}, user.uid)));
+    await list();
+  } catch (err) { fail(err); }
+});

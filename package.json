@@ -2,5 +2,9 @@
   "name": "school-quiz",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node test.mjs", "dev": "npx wrangler dev", "deploy": "npx wrangler deploy" }
+  "scripts": {
+    "test": "node test.mjs",
+    "dev": "npx serve public",
+    "deploy": "npx firebase-tools deploy --only hosting,firestore"
+  }
 }

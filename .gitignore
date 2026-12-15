@@ -1,5 +1,4 @@
 node_modules/
-.wrangler/
-.dev.vars
-atheneous-301d9-firebase-adminsdk-fbsvc-5c02ad616b.json
+.firebase/
+*-firebase-adminsdk-*.json
 README.md

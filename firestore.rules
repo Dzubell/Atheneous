@@ -1,12 +1,41 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function validQuiz() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['status', 'data', 'rev'])
+        && d.status in ['draft', 'published']
+        && d.data is string && d.data.size() <= 950000
+        && d.rev is int;
+    }
+    function validCatalog() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['data']) && d.data is string && d.data.size() <= 1000000;
+    }
+
+    // Admin list is managed by hand in the Firebase console. A user may only check their own entry.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
     match /catalog/{docId} {
       allow get: if true;
+      allow create, update: if isAdmin() && validCatalog();
     }
+
     match /quizzes/{quizId} {
-      allow get: if resource.data.status == 'published';
+      allow get: if isAdmin() || resource.data.status == 'published';
+      allow list: if isAdmin();
+      // rev must go up by exactly 1, so two admins cannot silently overwrite each other.
+      allow create: if isAdmin() && validQuiz() && request.resource.data.rev == 1;
+      allow update: if isAdmin() && validQuiz() && request.resource.data.rev == resource.data.rev + 1;
+      allow delete: if isAdmin();
     }
+
     match /{document=**} {
       allow read, write: if false;
     }
