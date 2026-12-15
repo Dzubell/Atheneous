@@ -2,18 +2,36 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quản lý bài luyện tập</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
 <link rel="stylesheet" href="style.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
-<script defer crossorigin="anonymous" src="https://stirring-adder-7131.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js"></script>
-<script defer crossorigin="anonymous" data-clerk-publishable-key="pk_test_c3RpcnJpbmctYWRkZXItNzEzMS5jbGVyay5hY2NvdW50cy5kZXYk" src="https://stirring-adder-7131.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+<script defer crossorigin="anonymous" src="https://clerk.lp-minhvu3310.workers.dev/npm/@clerk/ui@1/dist/ui.browser.js"></script>
+<script defer crossorigin="anonymous" data-clerk-publishable-key="pk_live_Y2xlcmsubHAtbWluaHZ1MzMxMC53b3JrZXJzLmRldiQ" src="https://clerk.lp-minhvu3310.workers.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
 <script type="module" src="admin.js"></script>
 </head>
 <body>
-<header><h1>Quản lý bài</h1><div id="user"></div></header>
-<main><p>Đang tải…</p></main>
+<input type="checkbox" id="nav-toggle" class="sr" aria-label="Mở menu">
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="./">Luyện đề</a>
+    <p class="side-label">Quản trị</p>
+    <nav aria-label="Điều hướng">
+      <a class="nav-item" href="./">Trang học sinh</a>
+      <a class="nav-item" href="admin.html" aria-current="page">Quản lý bài</a>
+    </nav>
+    <div class="side-foot"><div id="user"></div></div>
+  </aside>
+  <label class="scrim" for="nav-toggle"></label>
+  <div class="content">
+    <div class="topbar">
+      <label class="menu-btn" for="nav-toggle">☰ Menu</label>
+      <span class="brand">Quản lý bài</span>
+    </div>
+    <main><p>Đang tải…</p></main>
+  </div>
+</div>
 </body>
 </html>

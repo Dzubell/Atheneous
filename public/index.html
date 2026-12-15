@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Luyện đề</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
 <link rel="stylesheet" href="style.css">
@@ -11,7 +11,22 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header><h1>Luyện đề</h1></header>
-<main><p>Đang tải…</p></main>
+<input type="checkbox" id="nav-toggle" class="sr" aria-label="Mở menu">
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="./">Luyện đề</a>
+    <p class="side-label">Môn học</p>
+    <nav id="subjects" aria-label="Môn học"></nav>
+    <div class="side-foot"><a class="nav-item" href="admin.html">Quản lý bài</a></div>
+  </aside>
+  <label class="scrim" for="nav-toggle"></label>
+  <div class="content">
+    <div class="topbar">
+      <label class="menu-btn" for="nav-toggle">☰ Menu</label>
+      <span class="brand">Luyện đề</span>
+    </div>
+    <main><p>Đang tải…</p></main>
+  </div>
+</div>
 </body>
 </html>

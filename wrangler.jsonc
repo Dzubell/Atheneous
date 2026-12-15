@@ -5,7 +5,7 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "vars": {
     "FIREBASE_PROJECT_ID": "atheneous-301d9",
-    "CLERK_ISSUER": "https://stirring-adder-7131.clerk.accounts.dev",
-    "ALLOWED_ORIGINS": "https://school-quiz.YOUR_SUBDOMAIN.workers.dev,http://localhost:8787"
+    "CLERK_ISSUER": "https://clerk.lp-minhvu3310.workers.dev",
+    "ALLOWED_ORIGINS": "https://atheneous.lp-minhvu3310.workers.dev,http://localhost:8787"
   }
 }
