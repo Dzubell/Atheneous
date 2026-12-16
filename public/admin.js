@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signO
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, runTransaction, writeBatch }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
-import { validateQuiz, validateImport } from './quiz.js';
+import { validateQuiz, validateImport, SUBJECTS } from './quiz.js';
 import { el, button, math, rich, practice } from './ui.js';
 import { config } from './config.js';
 
@@ -171,7 +171,7 @@ function edit(row) {
     const add = (type, text) => button(text, () => { quiz.questions.push(blank(type)); dirty = true; draw(); });
     const form = el('div', { oninput: () => (dirty = true) },
       field('Tên bài', quiz, 'title'),
-      field('Môn', quiz, 'subject'),
+      choose('Môn', quiz, 'subject', [['', 'Chọn môn…'], ...SUBJECTS.map((s) => [s, s])]),
       field('Chủ đề', quiz, 'topic'),
       choose('Cách chấm câu đúng/sai', quiz, 'trueFalseScoring', [['tiered', '0,1 / 0,25 / 0,5 / 1'], ['per_statement', 'Mỗi ý 0,25']]),
       quiz.questions.map(question),

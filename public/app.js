@@ -18,8 +18,6 @@ async function getData(path) {
 
 const fail = () => root.replaceChildren(el('p', { role: 'alert' }, 'Không tải được dữ liệu.'), button('Thử lại', () => location.reload()));
 const vi = (a, b) => a.localeCompare(b, 'vi');
-// Same subject, same color: hue comes from the name.
-const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const closeMenu = () => { document.querySelector('#nav-toggle').checked = false; };
 
 function drawNav() {
@@ -45,29 +43,38 @@ function home() {
     return b;
   }));
   const grid = el('div', { className: 'grid' });
+  const stats = el('span', { className: 'stats' });
 
   function draw() {
     const needle = fold(state.q);
     const found = catalog.filter((q) =>
       (!state.subject || q.subject === state.subject) && (!state.topic || q.topic === state.topic) &&
       fold(`${q.title} ${q.subject} ${q.topic}`).includes(needle));
+    stats.textContent = `${found.length} bài · ${found.reduce((n, q) => n + q.count, 0)} câu`;
     found.sort((a, b) => `${a.subject}\n${a.topic}\n${a.title}`.localeCompare(`${b.subject}\n${b.topic}\n${b.title}`, 'vi'));
     let group;
     grid.replaceChildren(...found.flatMap((q) => {
       const heading = `${q.subject} · ${q.topic}`;
       const nodes = heading === group ? [] : [el('h2', {}, heading)];
       group = heading;
-      nodes.push(el('button', { type: 'button', className: 'tile', style: `--h:${hue(q.subject)}`, onclick: () => open(q.id).catch(fail) },
-        el('span', { className: 'badge', ariaHidden: 'true' }, q.subject.slice(0, 1).toUpperCase()),
+      nodes.push(el('button', { type: 'button', className: 'tile', onclick: () => open(q.id).catch(fail) },
+        el('span', { className: 'tile-top' },
+          el('span', { className: 'badge', ariaHidden: 'true' }, q.subject.slice(0, 1).toUpperCase()),
+          el('span', { className: 'tile-count' }, `${q.count} câu`)),
         el('span', { className: 'tile-title' }, q.title),
         el('span', { className: 'tile-meta' }, q.topic),
-        el('span', { className: 'tile-count' }, `${q.count} câu`)));
+        el('span', { className: 'tile-cta' }, 'Bắt đầu ôn tập →')));
       return nodes;
     }));
     if (!found.length) grid.append(el('p', { className: 'empty' }, 'Không có bài phù hợp.'));
   }
   search.oninput = () => { state.q = search.value; draw(); };
-  root.replaceChildren(el('h1', {}, state.subject || 'Tất cả bài'), el('div', { className: 'filters' }, search), chips, grid);
+  root.replaceChildren(
+    el('div', { className: 'page-head' },
+      el('div', {}, el('p', { className: 'eyebrow' }, 'Kho bài luyện tập'), el('h1', {}, state.subject || 'Tất cả bài')),
+      stats),
+    el('div', { className: 'panel' }, el('div', { className: 'filters' }, search), chips),
+    grid);
   draw();
 }
 

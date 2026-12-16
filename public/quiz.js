@@ -1,4 +1,6 @@
 // Pure logic shared by the browser and the Worker.
+// Subjects an admin can pick. Change the list here; old quizzes with another subject must be re-tagged to be saved.
+export const SUBJECTS = ['Toán', 'Ngữ văn', 'Tiếng Anh', 'Vật lí', 'Hóa học', 'Sinh học', 'Lịch sử', 'Địa lí', 'Giáo dục công dân', 'Tin học'];
 export const LIMITS = { quizzes: 100, questions: 200, text: 4000, bytes: 900_000 };
 
 export function validateQuiz(q, path = 'quiz') {
@@ -25,6 +27,7 @@ export function validateQuiz(q, path = 'quiz') {
     topic: str(q.topic, `${path}.topic`, 100),
     trueFalseScoring: scoring,
   };
+  if (quiz.subject && !SUBJECTS.includes(quiz.subject)) bad(`${path}.subject`, `phải là một trong: ${SUBJECTS.join(', ')}`);
   const ids = new Set();
   quiz.questions = list(q.questions, `${path}.questions`, 1, LIMITS.questions).map((raw, i) => {
     const p = `${path}.questions[${i}]`;
