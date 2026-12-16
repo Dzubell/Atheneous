@@ -83,14 +83,15 @@ async function list() {
       const change = async (body) => { await save(row.id, row.rev, body); await list(); };
       return el('section', { className: 'card' },
         rich('h2', row.quiz.title),
-        el('p', {}, `${row.quiz.subject} · ${row.quiz.topic} · ${row.quiz.questions.length} câu · ${published ? 'Đã đăng' : 'Bản nháp'}`),
+        el('p', {}, `${row.quiz.subject} · ${row.quiz.topic} · ${row.quiz.questions.length} câu `,
+          el('span', { className: `status ${published ? 'live' : 'draft'}` }, published ? 'Đã đăng' : 'Bản nháp')),
         button('Sửa', () => edit(row)),
         button('Làm thử', () => practice(root, row.quiz, row.quiz.questions.length, () => list())),
         act(published ? 'Gỡ bài' : 'Đăng bài', () => change({ status: published ? 'draft' : 'published' })),
         act('Xóa', async () => {
           if (!confirm(`Xóa vĩnh viễn "${row.quiz.title}"?`)) return;
           await change(null);
-        }));
+        }, { className: 'danger' }));
     }),
   );
 }

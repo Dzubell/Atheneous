@@ -55,10 +55,18 @@ export function practice(root, quiz, count, onExit) {
       const answer = q.type === 'multiple_choice' ? Number(picked[0].value) : picked.map((i) => i.value === 'true');
       const points = score(q, answer, quiz.trueFalseScoring);
       total += points;
-      inputs.forEach((i) => (i.disabled = true));
+      // ✓ on right options, ✗ on a wrong pick: icon and border, not color alone.
+      inputs.forEach((i) => {
+        i.disabled = true;
+        const right = q.type === 'multiple_choice'
+          ? Number(i.value) === q.answer
+          : i.value === String(q.statements[Number(i.name.slice(1))].answer);
+        if (right) i.closest('label').classList.add('is-correct');
+        else if (i.checked) i.closest('label').classList.add('is-wrong');
+      });
       submit.remove();
       const verdict = points === 1 ? '✓ Chính xác' : points > 0 ? `◐ Đúng một phần (+${points} điểm)` : '✗ Chưa đúng';
-      result.className = `result ${points === 1 ? 'good' : 'bad'}`;
+      result.className = `result ${points === 1 ? 'good' : points > 0 ? 'partial' : 'bad'}`;
       result.replaceChildren(el('strong', {}, verdict));
       if (q.type === 'multiple_choice') result.append(rich('p', `Đáp án đúng: ${q.choices[q.answer]}`));
       else result.append(el('ul', {}, q.statements.map((s, i) =>
@@ -72,9 +80,13 @@ export function practice(root, quiz, count, onExit) {
       result.append(next);
       next.focus();
     };
+    const bar = el('div');
+    bar.style.width = `${(index / questions.length) * 100}%`;
     root.replaceChildren(
-      button('← Thoát', onExit, { className: 'link' }),
-      el('p', {}, `Câu ${index + 1}/${questions.length}`),
+      el('div', { className: 'practice-top' },
+        button('← Thoát', onExit, { className: 'link' }),
+        el('span', { className: 'counter' }, `Câu ${index + 1}/${questions.length}`)),
+      el('div', { className: 'progress', ariaHidden: 'true' }, bar),
       rich('h2', q.text, { tabIndex: -1 }),
       form,
     );
@@ -82,8 +94,12 @@ export function practice(root, quiz, count, onExit) {
   }
 
   function finish() {
+    const percent = Math.round((total / questions.length) * 100);
+    const ring = el('div', { className: 'ring' }, el('div', {}, `${percent}%`));
+    ring.style.setProperty('--p', percent);
     root.replaceChildren(
       el('h2', {}, 'Kết quả'),
+      ring,
       el('p', { className: 'score' }, `${Math.round(total * 100) / 100} / ${questions.length} điểm`),
       button('Làm lại', () => practice(root, quiz, count, onExit)),
       button('Quay lại', onExit, { className: 'link' }),
