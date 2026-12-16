@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, runTransaction, writeBatch }
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, runTransaction, writeBatch }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { validateQuiz, validateImport, SUBJECTS } from './quiz.js';
 import { el, button, math, rich, practice } from './ui.js';
@@ -23,6 +23,13 @@ async function listQuizzes() {
   return snap.docs
     .map((d) => ({ id: d.id, status: d.data().status, rev: d.data().rev, quiz: JSON.parse(d.data().data) }))
     .sort((a, b) => a.quiz.title.localeCompare(b.quiz.title, 'vi'));
+}
+
+// Rebuilds the public catalog from the published quizzes. Fixes entries left behind when a quiz is deleted in the Firebase console.
+async function rebuildCatalog() {
+  const entries = (await listQuizzes()).filter((r) => r.status === 'published')
+    .map(({ id, quiz }) => ({ id, title: quiz.title, subject: quiz.subject, topic: quiz.topic, count: quiz.questions.length }));
+  await setDoc(doc(db, 'catalog', 'published'), { data: JSON.stringify(entries) });
 }
 
 // One atomic batch: the whole file is saved or nothing is.
@@ -77,6 +84,7 @@ async function list() {
   file.onchange = () => file.files[0] && importFile(file.files[0]).catch((err) => alert(err.message));
   root.replaceChildren(
     button('+ Tạo bài mới', () => edit()),
+    act('Đồng bộ danh mục', async () => { await rebuildCatalog(); alert('Đã đồng bộ danh mục với các bài đã đăng.'); }),
     el('label', {}, 'Nhập JSON: ', file),
     ...quizzes.map((row) => {
       const published = row.status === 'published';
