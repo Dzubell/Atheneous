@@ -14,8 +14,20 @@
   --content: 64rem; --tap: 2.75rem; --side: 15rem;
   --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0d1526; --surface: #15213a; --surface-2: #1c2b4a;
+  --text: #eaf0fa; --muted: #9fb0cc; --line: #2a3a58;
+  --primary: #8dbbff; --on-primary: #0a1a33; --blue-soft: #1a2c4d;
+  --brand: #123766; --accent: #ff5a4d;
+  --good: #8dbbff; --good-bg: #1a2c4d;
+  --bad: #ff8f86; --bad-bg: #3a1c22;
+  --warn: #f0b954; --warn-bg: #33270f;
+  --shadow: none;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     --bg: #0d1526; --surface: #15213a; --surface-2: #1c2b4a;
     --text: #eaf0fa; --muted: #9fb0cc; --line: #2a3a58;
     --primary: #8dbbff; --on-primary: #0a1a33; --blue-soft: #1a2c4d;
@@ -223,7 +235,13 @@ body > header {
   display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem max(1rem, env(safe-area-inset-left));
   background: var(--brand); color: var(--on-brand);
 }
-body > header button.link { color: var(--on-brand); }
+body > header button.link, body > header .back { color: var(--on-brand); }
+.back { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; }
+body > header .back + button { margin: 0; }
+.topbar [data-theme-toggle] { margin: 0 0 0 auto; }
+.topbar button, .topbar .brand, .menu-btn, body > header button, body > header a { white-space: nowrap; }
+.topbar .brand { font-size: var(--fs-md); }
+body > header { flex-wrap: wrap; }
 body > header :focus-visible { outline-color: #fff; }
 body > main { margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 .status { display: inline-block; padding: .1rem .7rem; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; }

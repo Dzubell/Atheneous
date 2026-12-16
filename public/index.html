@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+<script src="theme.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -22,13 +23,17 @@
     <small class="credit">developed by Dzubell T2K25</small>
     <p class="side-label">Môn học</p>
     <nav id="subjects" aria-label="Môn học"></nav>
-    <div class="side-foot"><a class="nav-item" href="admin.html">Quản lý bài</a></div>
+    <div class="side-foot">
+      <button type="button" class="nav-item" data-theme-toggle></button>
+      <a class="nav-item" href="admin.html">Quản lý bài</a>
+    </div>
   </aside>
   <label class="scrim" for="nav-toggle"></label>
   <div class="content">
     <div class="topbar">
       <label class="menu-btn" for="nav-toggle">☰ Menu</label>
       <span class="brand">Atheneous</span>
+      <button type="button" class="menu-btn" data-theme-toggle></button>
     </div>
     <main><p>Đang tải…</p></main>
   </div>
