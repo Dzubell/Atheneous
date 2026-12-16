@@ -87,10 +87,11 @@ async function open(id) {
     el('strong', {}, label ?? String(n)), el('span', {}, 'câu'));
   root.replaceChildren(
     button('← Quay lại', back, { className: 'link' }),
-    rich('h2', quiz.title),
-    el('p', {}, `${quiz.subject} · ${quiz.topic} · ${max} câu`),
-    el('p', {}, 'Chọn số câu:'),
-    el('div', { className: 'counts' }, count(15), count(25), count(max, `Tất cả (${max})`)),
+    el('div', { className: 'card setup' },
+      rich('h2', quiz.title),
+      el('p', { className: 'meta' }, `${quiz.subject} · ${quiz.topic} · ${max} câu`),
+      el('p', {}, 'Chọn số câu:'),
+      el('div', { className: 'counts' }, count(15), count(25), count(max, `Tất cả (${max})`))),
   );
 }
 

@@ -87,8 +87,7 @@ export function practice(root, quiz, count, onExit) {
         button('← Thoát', onExit, { className: 'link' }),
         el('span', { className: 'counter' }, `Câu ${index + 1}/${questions.length}`)),
       el('div', { className: 'progress', ariaHidden: 'true' }, bar),
-      rich('h2', q.text, { tabIndex: -1 }),
-      form,
+      el('div', { className: 'card q-card' }, rich('h2', q.text, { tabIndex: -1 }), form),
     );
     root.querySelector('h2').focus();
   }
@@ -97,13 +96,13 @@ export function practice(root, quiz, count, onExit) {
     const percent = Math.round((total / questions.length) * 100);
     const ring = el('div', { className: 'ring' }, el('div', {}, `${percent}%`));
     ring.style.setProperty('--p', percent);
-    root.replaceChildren(
+    root.replaceChildren(el('div', { className: 'card result-card' },
       el('h2', {}, 'Kết quả'),
       ring,
       el('p', { className: 'score' }, `${Math.round(total * 100) / 100} / ${questions.length} điểm`),
       button('Làm lại', () => practice(root, quiz, count, onExit)),
       button('Quay lại', onExit, { className: 'link' }),
-    );
+    ));
   }
 
   show();
