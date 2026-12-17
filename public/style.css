@@ -213,6 +213,10 @@ fieldset { margin: 0 0 1rem; padding: 0; border: 0; min-width: 0; }
 .login .or { display: flex; align-items: center; gap: .75rem; color: var(--muted); font-size: var(--fs-xs); }
 .login .or::before, .login .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 
+.profile form { width: 100%; margin-top: 1rem; text-align: left; }
+.profile form button { width: 100%; margin: .5rem 0 0; }
+.hint { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+
 /* Admin list */
 main:has(> section.card) { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; align-items: flex-start; gap: 1rem; }
 main:has(> section.card) > :not(section) { flex: 0 0 auto; }

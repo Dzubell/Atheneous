@@ -21,6 +21,21 @@ const flag = (id) => button('🚩', () => import('./account.js').then((m) => m.r
   { className: 'flag', title: 'Báo lỗi bài này', ariaLabel: 'Báo lỗi bài này' });
 const SLUGS = { 'Toán': 'math', 'Ngữ văn': 'literature', 'Tiếng Anh': 'english', 'Vật lí': 'physics', 'Hóa học': 'chemistry', 'Sinh học': 'biology', 'Lịch sử': 'history', 'Địa lí': 'geography', 'Giáo dục công dân': 'civics', 'Tin học': 'informatics' };
 const quizPath = (q) => `/${SLUGS[q.subject] ?? 'quiz'}/${shortId(q.id)}`;
+const account = () => import('./account.js');
+const record = (id, percent) => account().then((m) => m.saveScore(id, percent))
+  .catch(() => alert('Không lưu được điểm lần này.'));
+
+// Own average and best, shown before choosing the number of questions.
+function scoreLine(id) {
+  const line = el('p', { className: 'meta', role: 'status' }, 'Đang tải điểm…');
+  account().then((m) => m.getScore(id)).then((s) => {
+    line.textContent = s === undefined ? 'Đăng nhập để lưu điểm của bạn.'
+      : s === null ? 'Bạn chưa hoàn thành bài này.'
+      : `Điểm trung bình: ${Math.round(s.sum / s.attempts)}% · Cao nhất: ${s.best}% · ${s.attempts} lần làm`;
+  }).catch(() => { line.textContent = 'Không tải được điểm.'; });
+  return line;
+}
+
 const vi = (a, b) => a.localeCompare(b, 'vi');
 
 // Filter pill with an optional count.
@@ -97,13 +112,14 @@ async function open(id) {
   if (!quiz) return gone();
   const max = quiz.questions.length;
   const setup = () => {
-    const count = (n, label) => el('button', { type: 'button', className: 'count-block', disabled: n > max, onclick: () => practice(root, quiz, n, setup) },
+    const count = (n, label) => el('button', { type: 'button', className: 'count-block', disabled: n > max, onclick: () => practice(root, quiz, n, setup, (percent) => record(id, percent)) },
       el('strong', {}, label ?? String(n)), el('span', {}, 'câu'));
     root.replaceChildren(
       el('div', { className: 'practice-top' }, button('← Quay lại', goHome, { className: 'link' }), flag(id)),
       el('div', { className: 'card setup' },
         rich('h2', quiz.title),
         el('p', { className: 'meta' }, `${quiz.subject} · ${quiz.topic} · ${max} câu`),
+        scoreLine(id),
         el('p', {}, 'Chọn số câu:'),
         el('div', { className: 'counts' }, count(15), count(25), count(max, `Tất cả (${max})`))),
     );

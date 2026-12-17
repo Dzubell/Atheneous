@@ -1,9 +1,10 @@
 // Firebase init and the avatar menu, shared by both pages. The admin link is only a shortcut; firestore.rules is the real check.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail }
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail,
+  EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, runTransaction } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { el, button } from './ui.js';
 import { config } from './config.js';
 
@@ -15,7 +16,10 @@ export const isAdmin = async (user) => (await getDoc(doc(db, 'admins', user.uid)
 export const goSignIn = () => location.assign(`/account.html?next=${encodeURIComponent(location.pathname)}`);
 
 const slot = document.querySelector('#user');
-const nameOf = (user) => user.displayName || user.email;
+// users/{uid} of the signed-in user; empty until they save their names.
+let profile = {};
+const fullNameOf = (user) => profile.fullName || user.displayName || '';
+const nameOf = (user) => profile.displayName || fullNameOf(user) || user.email;
 const avatar = (user) => user.photoURL
   ? el('img', { src: user.photoURL, alt: '', referrerPolicy: 'no-referrer' })
   : el('span', { ariaHidden: 'true' }, nameOf(user).slice(0, 1).toUpperCase());
@@ -25,6 +29,8 @@ const ERRORS = {
   'auth/email-already-in-use': 'Email này đã có tài khoản. Hãy đăng nhập.',
   'auth/weak-password': 'Mật khẩu cần ít nhất 6 ký tự.',
   'auth/invalid-email': 'Email không hợp lệ.',
+  'auth/wrong-password': 'Mật khẩu không đúng.',
+  'permission-denied': 'Không lưu được. Tên hiển thị chỉ đổi 7 ngày một lần.',
   'auth/too-many-requests': 'Thử quá nhiều lần. Đợi một lát rồi thử lại.',
 };
 
@@ -79,6 +85,72 @@ function loginForm(signingUp = false, typed = '') {
     button('Tiếp tục với Google', () => run(() => signInWithPopup(auth, new GoogleAuthProvider()))));
 }
 
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+function nameForm(user) {
+  const hasPassword = user.providerData.some((p) => p.providerId === 'password');
+  const unlockAt = profile.nameChangedAt ? profile.nameChangedAt.toMillis() + WEEK : 0;
+  const field = (label, props) => {
+    const node = el('input', { required: true, ...props });
+    return [el('label', {}, label, node), node];
+  };
+  const [fullRow, full] = field('Họ và tên', { value: fullNameOf(user), maxLength: 80, autocomplete: 'name' });
+  const [nickRow, nick] = field('Tên hiển thị', { value: nameOf(user).slice(0, 40), maxLength: 40, disabled: Date.now() < unlockAt });
+  const [passRow, password] = field('Mật khẩu (để xác nhận)', { type: 'password', autocomplete: 'current-password' });
+  const status = el('p', { role: 'status' });
+  const submit = el('button', { type: 'submit' }, 'Lưu thay đổi');
+  const form = el('form', {}, fullRow, nickRow,
+    el('p', { className: 'hint' }, nick.disabled ? `Đổi được tên hiển thị sau ${new Date(unlockAt).toLocaleString('vi')}.` : 'Tên hiển thị chỉ đổi được 7 ngày một lần.'),
+    hasPassword ? passRow : el('p', { className: 'hint' }, 'Bạn sẽ xác nhận bằng cửa sổ Google.'),
+    submit, status);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const fullName = full.value.trim();
+    // An untouched field keeps the stored value, so it does not start the 7-day wait.
+    const displayName = !nick.disabled && nick.value !== nick.defaultValue ? nick.value.trim() : profile.displayName ?? '';
+    if (!fullName) return void (status.textContent = 'Họ và tên không được để trống.');
+    if (fullName === fullNameOf(user) && displayName === (profile.displayName ?? '')) return void (status.textContent = 'Chưa có gì thay đổi.');
+    submit.disabled = true;
+    try {
+      // Must come first: the Google popup only opens straight from the click.
+      await (hasPassword
+        ? reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password.value))
+        : reauthenticateWithPopup(user, new GoogleAuthProvider()));
+      await user.getIdToken(true);
+      const changed = displayName !== (profile.displayName ?? '');
+      const nameChangedAt = changed ? serverTimestamp() : profile.nameChangedAt;
+      await setDoc(doc(db, 'users', user.uid), { fullName, displayName, ...(nameChangedAt && { nameChangedAt }) });
+      await updateProfile(user, { displayName: fullName });
+      location.reload();
+    } catch (err) {
+      status.textContent = ERRORS[err.code] ?? err.message;
+      submit.disabled = false;
+    }
+  };
+  return form;
+}
+
+let saving = Promise.resolve();
+const scoreRef = (quizId) => doc(db, 'scores', auth.currentUser.uid, 'quizzes', quizId);
+
+export function saveScore(quizId, percent) {
+  if (!auth.currentUser) return;
+  const ref = scoreRef(quizId);
+  saving = runTransaction(db, async (tx) => {
+    const old = (await tx.get(ref)).data() ?? { attempts: 0, sum: 0, best: 0 };
+    tx.set(ref, { attempts: old.attempts + 1, sum: old.sum + percent, best: Math.max(old.best, percent) });
+  });
+  return saving;
+}
+
+// undefined: not signed in. null: no finished attempt yet.
+export async function getScore(quizId) {
+  await auth.authStateReady();
+  await saving.catch(() => {});
+  if (!auth.currentUser) return;
+  return (await getDoc(scoreRef(quizId))).data() ?? null;
+}
+
 // Fills account.html; other pages have no such element.
 function renderAccount(user, admin) {
   const page = document.querySelector('main[data-page=account]');
@@ -89,6 +161,7 @@ function renderAccount(user, admin) {
       el('h1', {}, nameOf(user)),
       el('p', {}, user.email),
       el('p', {}, admin ? 'Quản trị viên' : 'Học sinh'),
+      nameForm(user),
       button('Đăng xuất', () => signOut(auth)))
     : loginForm());
 }
@@ -115,6 +188,10 @@ onAuthStateChanged(auth, async (user) => {
   // A failed role check only hides the link.
   const admin = await isAdmin(user).catch(() => false);
   if (auth.currentUser !== user) return;
+  // A failed read falls back to the sign-up name.
+  const data = (await getDoc(doc(db, 'users', user.uid)).catch(() => null))?.data() ?? {};
+  if (auth.currentUser !== user) return;
+  profile = data;
   const menu = el('div', { className: 'menu', id: 'account-menu', popover: 'auto' },
     el('a', { href: 'account.html' }, 'Hồ sơ'),
     admin && el('a', { href: 'admin.html' }, 'Quản trị'),

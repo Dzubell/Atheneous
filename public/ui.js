@@ -20,7 +20,7 @@ export const shortId = (id) => id.slice(0, 8);
 // Quiz text is always inserted as text nodes, never as HTML.
 export const rich = (tag, text, props = {}) => math(el(tag, props, text));
 
-export function practice(root, quiz, count, onExit) {
+export function practice(root, quiz, count, onExit, onFinish) {
   const questions = shuffle(quiz.questions).slice(0, count);
   let index = 0;
   let total = 0;
@@ -97,13 +97,14 @@ export function practice(root, quiz, count, onExit) {
 
   function finish() {
     const percent = Math.round((total / questions.length) * 100);
+    onFinish?.(percent);
     const ring = el('div', { className: 'ring' }, el('div', {}, `${percent}%`));
     ring.style.setProperty('--p', percent);
     root.replaceChildren(el('div', { className: 'card result-card' },
       el('h2', {}, 'Kết quả'),
       ring,
       el('p', { className: 'score' }, `${Math.round(total * 100) / 100} / ${questions.length} điểm`),
-      button('Làm lại', () => practice(root, quiz, count, onExit)),
+      button('Làm lại', () => practice(root, quiz, count, onExit, onFinish)),
       button('Quay lại', onExit, { className: 'link' }),
     ));
   }
