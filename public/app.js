@@ -1,36 +1,22 @@
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
 import { fold } from './quiz.js';
 import { el, button, rich, practice, shortId } from './ui.js';
-import { config } from './config.js';
+import { auth, goSignIn, myQuizzes, saveScore, getScore } from './account.js';
 
 const root = document.querySelector('main');
 const state = { subject: '', topic: '', q: '' };
 let catalog = [];
 
-async function getData(path) {
-  const { projectId, apiKey } = config.firebase;
-  const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}?key=${apiKey}`);
-  // Rules answer 403 for drafts and deleted quizzes.
-  if (res.status === 404 || res.status === 403) return null;
-  if (!res.ok) throw new Error(res.status);
-  return JSON.parse((await res.json()).fields.data.stringValue);
-}
-
 const fail = () => root.replaceChildren(el('p', { role: 'alert' }, 'Không tải được dữ liệu.'), button('Thử lại', () => location.reload()));
-// Loaded on demand so the catalog still works if the Firebase SDK does not.
-const flag = (id) => button('🚩', () => import('./account.js').then((m) => m.report(id)).catch((e) => alert(e.message)),
-  { className: 'flag', title: 'Báo lỗi bài này', ariaLabel: 'Báo lỗi bài này' });
 const SLUGS = { 'Toán': 'math', 'Ngữ văn': 'literature', 'Tiếng Anh': 'english', 'Vật lí': 'physics', 'Hóa học': 'chemistry', 'Sinh học': 'biology', 'Lịch sử': 'history', 'Địa lí': 'geography', 'Giáo dục công dân': 'civics', 'Tin học': 'informatics' };
-const quizPath = (q) => `/${SLUGS[q.subject] ?? 'quiz'}/${shortId(q.id)}`;
-const account = () => import('./account.js');
-const record = (id, percent) => account().then((m) => m.saveScore(id, percent))
-  .catch(() => alert('Không lưu được điểm lần này.'));
+const quizPath = (q) => `/${SLUGS[q.subject] ?? 'quiz'}/${q.id}`;
+const record = (id, percent) => saveScore(id, percent)?.catch(() => alert('Không lưu được điểm lần này.'));
 
 // Own average and best, shown before choosing the number of questions.
 function scoreLine(id) {
   const line = el('p', { className: 'meta', role: 'status' }, 'Đang tải điểm…');
-  account().then((m) => m.getScore(id)).then((s) => {
-    line.textContent = s === undefined ? 'Đăng nhập để lưu điểm của bạn.'
-      : s === null ? 'Bạn chưa hoàn thành bài này.'
+  getScore(id).then((s) => {
+    line.textContent = !s ? 'Bạn chưa hoàn thành bài này.'
       : `Điểm trung bình: ${Math.round(s.sum / s.attempts)}% · Cao nhất: ${s.best}% · ${s.attempts} lần làm`;
   }).catch(() => { line.textContent = 'Không tải được điểm.'; });
   return line;
@@ -86,14 +72,15 @@ function home() {
       nodes.push(tile);
       return nodes;
     }));
-    if (!found.length) grid.append(el('p', { className: 'empty' }, 'Không có bài phù hợp.'));
+    if (!found.length) grid.append(el('p', { className: 'empty' }, catalog.length ? 'Không có bài phù hợp.' : 'Bạn chưa có bài nào.'));
   }
   search.oninput = () => { state.q = search.value; draw(); };
   root.replaceChildren(
     el('div', { className: 'page-head' },
       el('div', {},
         el('h1', {}, state.subject ? `Môn ${state.subject}` : 'Tất cả học phần'),
-        el('p', { className: 'lead' }, 'Chọn môn học hoặc chủ đề để bắt đầu làm bài và xem chấm điểm tức thì.')),
+        el('p', { className: 'lead' }, 'Chỉ bạn thấy các bài này.'),
+        el('a', { href: '/mine.html' }, '+ Thêm / sửa bài')),
       el('div', { className: 'metrics' },
         metric('Học phần', catalog.length),
         metric('Câu hỏi', catalog.reduce((n, q) => n + q.count, 0)),
@@ -106,15 +93,13 @@ function home() {
 const goHome = () => location.assign('/');
 const gone = () => root.replaceChildren(el('p', {}, 'Bài này không còn nữa.'), button('Quay lại', goHome));
 
-async function open(id) {
-  const quiz = await getData(`quizzes/${encodeURIComponent(id)}`);
-  if (!quiz) return gone();
+function open({ id, quiz }) {
   const max = quiz.questions.length;
   const setup = () => {
     const count = (n, label) => el('button', { type: 'button', className: 'count-block', disabled: n > max, onclick: () => practice(root, quiz, n, setup, (percent) => record(id, percent)) },
       el('strong', {}, label ?? String(n)), el('span', {}, 'câu'));
     root.replaceChildren(
-      el('div', { className: 'practice-top' }, button('← Quay lại', goHome, { className: 'link' }), flag(id)),
+      el('div', { className: 'practice-top' }, button('← Quay lại', goHome, { className: 'link' })),
       el('div', { className: 'card setup' },
         rich('h2', quiz.title),
         el('p', { className: 'meta' }, `${quiz.subject} · ${quiz.topic} · ${max} câu`),
@@ -126,11 +111,18 @@ async function open(id) {
   setup();
 }
 
-(async () => {
-  catalog = (await getData('catalog/published')) ?? [];
-  // Quiz address: /<subject>/<short id>. Only the id is looked up.
-  const [, short] = location.pathname.match(/^\/[a-z]+\/([\w-]{8,})\/?$/) ?? [];
-  if (!short) return home();
-  const entry = catalog.find((q) => q.id.startsWith(short));
-  return entry ? open(entry.id) : gone();
-})().catch(fail);
+onAuthStateChanged(auth, async (user) => {
+  if (!user) return root.replaceChildren(el('div', { className: 'card profile login' },
+    el('h1', {}, 'Atheneous'),
+    el('p', {}, 'Đăng nhập để tạo và luyện bài của riêng bạn.'),
+    button('Đăng nhập', goSignIn, { className: 'primary' })));
+  try {
+    const rows = await myQuizzes();
+    catalog = rows.map(({ id, quiz }) => ({ id, title: quiz.title, subject: quiz.subject, topic: quiz.topic, count: quiz.questions.length }));
+    // Quiz address: /<subject>/<id>.
+    const [, id] = location.pathname.match(/^\/[a-z]+\/([\w-]{8,})\/?$/) ?? [];
+    if (!id) return home();
+    const row = rows.find((r) => r.id === id);
+    return row ? open(row) : gone();
+  } catch { fail(); }
+});

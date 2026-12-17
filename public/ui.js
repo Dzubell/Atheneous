@@ -1,4 +1,4 @@
-// DOM helpers and the practice session, shared by the student and admin pages.
+// DOM helpers and the practice session, shared by the practice and editor pages.
 import { score, shuffle } from './quiz.js';
 
 export function el(tag, props = {}, ...children) {
@@ -14,7 +14,7 @@ export function math(node) {
   return node;
 }
 
-// Short form of the quiz document id, shown to students and admins.
+// Short form of the quiz document id, shown to the user.
 export const shortId = (id) => id.slice(0, 8);
 
 // Quiz text is always inserted as text nodes, never as HTML.

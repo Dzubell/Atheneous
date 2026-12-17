@@ -1,17 +1,25 @@
-// Firebase init and the avatar menu, shared by both pages. The admin link is only a shortcut; firestore.rules is the real check.
+// Firebase init, own data and the avatar menu, shared by all pages. firestore.rules is the real access check.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
   signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail,
   EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp, runTransaction } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, runTransaction,
+  collection, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { el, button } from './ui.js';
 import { config } from './config.js';
 
 const app = initializeApp(config.firebase);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const isAdmin = async (user) => (await getDoc(doc(db, 'admins', user.uid))).exists();
+// Quiz docs: { ownerId, data: JSON string, rev }.
+export async function myQuizzes() {
+  // shortcut: downloads every own quiz in full, add a summary index past a few hundred quizzes.
+  const snap = await getDocs(query(collection(db, 'quizzes'), where('ownerId', '==', auth.currentUser.uid)));
+  return snap.docs
+    .map((d) => ({ id: d.id, rev: d.data().rev, quiz: JSON.parse(d.data().data) }))
+    .sort((a, b) => a.quiz.title.localeCompare(b.quiz.title, 'vi'));
+}
 // All sign-ins happen on account.html, which then sends the user back to `next`.
 export const goSignIn = () => location.assign(`/account.html?next=${encodeURIComponent(location.pathname)}`);
 
@@ -143,16 +151,15 @@ export function saveScore(quizId, percent) {
   return saving;
 }
 
-// undefined: not signed in. null: no finished attempt yet.
+// null: no finished attempt yet.
 export async function getScore(quizId) {
   await auth.authStateReady();
   await saving.catch(() => {});
-  if (!auth.currentUser) return;
   return (await getDoc(scoreRef(quizId))).data() ?? null;
 }
 
 // Fills account.html; other pages have no such element.
-function renderAccount(user, admin) {
+function renderAccount(user) {
   const page = document.querySelector('main[data-page=account]');
   if (!page) return;
   page.replaceChildren(user
@@ -160,23 +167,9 @@ function renderAccount(user, admin) {
       el('div', { className: 'avatar' }, avatar(user)),
       el('h1', {}, nameOf(user)),
       el('p', {}, user.email),
-      el('p', {}, admin ? 'Quản trị viên' : 'Học sinh'),
       nameForm(user),
       button('Đăng xuất', () => signOut(auth)))
     : loginForm());
-}
-
-export async function report(quizId) {
-  await auth.authStateReady();
-  if (!auth.currentUser) return goSignIn();
-  const reason = prompt('Bài này sai ở đâu? (ví dụ: câu 3 sai đáp án)');
-  if (reason === null) return;
-  try {
-    await setDoc(doc(db, 'reports', `${quizId}_${auth.currentUser.uid}`), { quizId, reason: reason.trim().slice(0, 500), at: serverTimestamp() });
-    alert('Đã gửi báo lỗi. Cảm ơn bạn!');
-  } catch (err) {
-    alert(err.code === 'permission-denied' ? 'Không gửi được. Có thể bạn đã báo bài này rồi.' : err.message);
-  }
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -185,20 +178,17 @@ onAuthStateChanged(auth, async (user) => {
     // The account page already shows the form.
     return slot.replaceChildren(...(document.querySelector('main[data-page=account]') ? [] : [button('Đăng nhập', goSignIn)]));
   }
-  // A failed role check only hides the link.
-  const admin = await isAdmin(user).catch(() => false);
-  if (auth.currentUser !== user) return;
   // A failed read falls back to the sign-up name.
   const data = (await getDoc(doc(db, 'users', user.uid)).catch(() => null))?.data() ?? {};
   if (auth.currentUser !== user) return;
   profile = data;
   const menu = el('div', { className: 'menu', id: 'account-menu', popover: 'auto' },
     el('a', { href: 'account.html' }, 'Hồ sơ'),
-    admin && el('a', { href: 'admin.html' }, 'Quản trị'),
+    el('a', { href: 'mine.html' }, 'Bài của tôi'),
     button('Đăng xuất', () => signOut(auth)));
   const toggle = button('', null, { className: 'avatar', ariaLabel: `Tài khoản ${nameOf(user)}` });
   toggle.popoverTargetElement = menu;
   toggle.append(avatar(user));
   slot.replaceChildren(toggle, menu);
-  renderAccount(user, admin);
+  renderAccount(user);
 });

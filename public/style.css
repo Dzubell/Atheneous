@@ -22,26 +22,26 @@
 /* The two dark blocks must stay identical. */
 :root[data-theme=dark] {
   color-scheme: dark;
-  --bg: #0c121d; --surface: #131c2b; --surface-2: #1d293d; --line: #263248;
-  --text: #f1f5f9; --muted: #94a3b8;
-  --primary: #f59e0b; --on-primary: #0c121d;
-  --accent: #f59e0b; --accent-text: #fbbf24; --accent-bg: #2b2418;
-  --good: #34d399; --good-bg: #10302b;
-  --bad: #fb7185; --bad-bg: #331b28;
-  --info: #60a5fa; --info-bg: #172947;
-  --bar: #0c121d; --on-bar: #f1f5f9; --bar-muted: #94a3b8;
+  --bg: #0b101d; --surface: #161f33; --surface-2: #111929; --line: #1e293b;
+  --text: #f2f5fa; --muted: #94a3b8;
+  --primary: #d4af37; --on-primary: #0b101d;
+  --accent: #d4af37; --accent-text: #d4af37; --accent-bg: #2a2718;
+  --good: #9fcdbb; --good-bg: #2b423d;
+  --bad: #fb8a9b; --bad-bg: #3a1c27;
+  --info: #c6d0e3; --info-bg: #24304a;
+  --bar: #0b101d; --on-bar: #d4af37; --bar-muted: #94a3b8;
   --shadow: none;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) {
-    --bg: #0c121d; --surface: #131c2b; --surface-2: #1d293d; --line: #263248;
-    --text: #f1f5f9; --muted: #94a3b8;
-    --primary: #f59e0b; --on-primary: #0c121d;
-    --accent: #f59e0b; --accent-text: #fbbf24; --accent-bg: #2b2418;
-    --good: #34d399; --good-bg: #10302b;
-    --bad: #fb7185; --bad-bg: #331b28;
-    --info: #60a5fa; --info-bg: #172947;
-    --bar: #0c121d; --on-bar: #f1f5f9; --bar-muted: #94a3b8;
+    --bg: #0b101d; --surface: #161f33; --surface-2: #111929; --line: #1e293b;
+    --text: #f2f5fa; --muted: #94a3b8;
+    --primary: #d4af37; --on-primary: #0b101d;
+    --accent: #d4af37; --accent-text: #d4af37; --accent-bg: #2a2718;
+    --good: #9fcdbb; --good-bg: #2b423d;
+    --bad: #fb8a9b; --bad-bg: #3a1c27;
+    --info: #c6d0e3; --info-bg: #24304a;
+    --bar: #0b101d; --on-bar: #d4af37; --bar-muted: #94a3b8;
     --shadow: none;
   }
 }
@@ -226,9 +226,6 @@ main:has(> section.card) > :not(section) { flex: 0 0 auto; }
 main:has(> section.card)::after { content: ""; order: 1; flex-basis: 100%; }
 main:has(> section.card) > section.card { order: 2; }
 main:has(> section.card) > section.card { flex: 0 1 24rem; margin: 0; }
-.status { display: inline-block; padding: .1rem .6rem; border-radius: var(--r-sm); font-size: var(--fs-xs); font-weight: 600; }
-.status.live { background: var(--good-bg); color: var(--good); }
-.status.draft { background: var(--surface-2); color: var(--muted); }
 button.danger { border-color: var(--bad); color: var(--bad); }
 
 /* Admin editor */
@@ -237,7 +234,6 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 .row > label { margin: 0; display: flex; align-items: center; gap: .5rem; min-height: var(--tap); }
 .preview { margin-top: -.25rem; padding: .5rem .75rem; background: var(--surface-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
 .preview:empty { display: none; }
-.warn { margin: .5rem 0; padding: .75rem; background: var(--accent-bg); color: var(--accent-text); border: 1px solid var(--accent); border-radius: var(--r-md); font-weight: 600; }
 [role=alert] { padding: .75rem; background: var(--bad-bg); color: var(--bad); border-radius: var(--r-md); }
 pre { margin: .5rem 0; padding: .75rem; white-space: pre-wrap; background: var(--surface-2); border-radius: var(--r-md); font: var(--fs-sm) var(--mono); }
 
