@@ -1,5 +1,5 @@
 import { fold } from './quiz.js';
-import { el, button, rich, practice } from './ui.js';
+import { el, button, rich, practice, shortId } from './ui.js';
 import { config } from './config.js';
 
 const root = document.querySelector('main');
@@ -16,6 +16,9 @@ async function getData(path) {
 }
 
 const fail = () => root.replaceChildren(el('p', { role: 'alert' }, 'Không tải được dữ liệu.'), button('Thử lại', () => location.reload()));
+// Loaded on demand so the catalog still works if the Firebase SDK does not.
+const flag = (id) => button('🚩', () => import('./account.js').then((m) => m.report(id)).catch((e) => alert(e.message)),
+  { className: 'flag', title: 'Báo lỗi bài này', ariaLabel: 'Báo lỗi bài này' });
 const vi = (a, b) => a.localeCompare(b, 'vi');
 
 // Filter pill with an optional count.
@@ -60,10 +63,10 @@ function home() {
       const tile = el('button', { type: 'button', className: 'tile', onclick: () => open(q.id).catch(fail) },
         el('span', { className: 'badge' }, q.subject),
         el('span', { className: 'tile-title' }, q.title),
-        el('span', { className: 'tile-meta' }, q.topic),
+        el('span', { className: 'tile-meta' }, `${q.topic} · #${shortId(q.id)}`),
         el('span', { className: 'tile-cta' }, el('span', {}, `${q.count} câu`), el('span', {}, 'Làm bài →')));
       tile.dataset.subject = q.subject;
-      nodes.push(tile);
+      nodes.push(el('div', { className: 'tile-wrap' }, tile, flag(q.id)));
       return nodes;
     }));
     if (!found.length) grid.append(el('p', { className: 'empty' }, 'Không có bài phù hợp.'));
@@ -95,7 +98,8 @@ async function open(id) {
     button('← Quay lại', back, { className: 'link' }),
     el('div', { className: 'card setup' },
       rich('h2', quiz.title),
-      el('p', { className: 'meta' }, `${quiz.subject} · ${quiz.topic} · ${max} câu`),
+      el('p', { className: 'meta' }, `${quiz.subject} · ${quiz.topic} · ${max} câu · #${shortId(id)}`),
+      flag(id),
       el('p', {}, 'Chọn số câu:'),
       el('div', { className: 'counts' }, count(15), count(25), count(max, `Tất cả (${max})`))),
   );

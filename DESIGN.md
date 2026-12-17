@@ -19,13 +19,14 @@ Read before any UI change. Source of truth for values: `public/style.css`. Origi
 Radius: `--r-sm` badges, `--r-md` controls, `--r-lg` cards. Type: `--serif` Newsreader, `--font` Inter, `--mono` JetBrains Mono.
 
 ## Components (reuse these classes)
-- `header.appbar` > `.brand` + `.tabs` + `.tools`: every page.
+- `header.appbar` > `.brand` + `.tools`: every page. Navigation and account actions live in the avatar menu (`account.js`: `.avatar`, `.menu`).
 - `.page-head` with `.eyebrow`, `h1`, `.lead`, `.metrics > .metric`.
 - `.segmented` of `.chip` (one-of filter); `.chips` of `.chip` (pills). State via `aria-pressed`.
 - `.tile` (quiz card), `.card` (generic panel), `.option`, `.result.good|bad|partial`, `.status.live|draft`.
 - Subject colour: set `data-subject` on the element. New subject: add it to the selector list in `style.css`.
 
 ## Rules
+- Center page content: single panels (profile, dialogs, admin lists) sit in the middle. Check with a screenshot.
 - One primary button per area; others are outlined.
 - Correct/wrong always shows an icon or text, not colour alone.
 - Tap targets at least `--tap`; keep visible focus.

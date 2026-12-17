@@ -2,7 +2,7 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.9.0/fi
 import { collection, doc, getDocs, setDoc, runTransaction, writeBatch }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { validateQuiz, validateImport, SUBJECTS } from './quiz.js';
-import { el, button, math, rich, practice } from './ui.js';
+import { el, button, math, rich, practice, shortId } from './ui.js';
 import { auth, db, isAdmin, signIn } from './account.js';
 
 const root = document.querySelector('main');
@@ -73,12 +73,54 @@ function act(label, fn, props) {
   }, props);
 }
 
+// Tab bar shared by the quiz list and the report queue.
+function tabs(current, count) {
+  const tab = (label, key, go) => {
+    const b = button(label, () => go().catch(fail), { className: 'chip' });
+    b.setAttribute('aria-pressed', String(current === key));
+    return b;
+  };
+  return el('div', { className: 'segmented' }, tab('Bài', 'quizzes', list), tab(count == null ? 'Report' : `Report (${count})`, 'reports', reportQueue));
+}
+
+// null when reports cannot be read, so the quiz list still works.
+const listReports = () => getDocs(collection(db, 'reports'))
+  .then((snap) => snap.docs.map((d) => ({ ref: d.ref, ...d.data() })))
+  .catch(() => null);
+
+async function reportQueue() {
+  const [reports, quizzes] = await Promise.all([listReports(), listQuizzes()]);
+  if (!reports) return root.replaceChildren(tabs('reports'),
+    el('p', { role: 'alert' }, 'Không đọc được báo lỗi. Hãy deploy firestore.rules mới.'));
+  reports.sort((a, b) => a.at.toMillis() - b.at.toMillis());
+  // Oldest report first; one card per quiz.
+  const queue = [...new Set(reports.map((r) => r.quizId))];
+  root.replaceChildren(tabs('reports', reports.length),
+    ...(queue.length ? [] : [el('p', {}, 'Không có báo lỗi nào.')]),
+    ...queue.map((id) => {
+      const row = quizzes.find((q) => q.id === id);
+      const mine = reports.filter((r) => r.quizId === id);
+      return el('section', { className: 'card' },
+        rich('h2', row?.quiz.title ?? 'Bài đã bị xóa'),
+        el('p', {}, `#${shortId(id)} · ${mine.length} báo lỗi`),
+        el('ul', {}, mine.map((r) => el('li', {}, `${r.at.toDate().toLocaleString('vi')}: ${r.reason || '(không ghi lý do)'}`))),
+        row && button('Sửa', () => edit(row)),
+        act('Đã xử lý', async () => {
+          const batch = writeBatch(db);
+          mine.slice(0, 500).forEach((r) => batch.delete(r.ref));
+          await batch.commit();
+          await reportQueue();
+        }));
+    }));
+}
+
 async function list() {
-  const quizzes = await listQuizzes();
+  const [quizzes, reports] = await Promise.all([listQuizzes(), listReports()]);
   const file = el('input', { type: 'file', accept: '.json,application/json' });
   file.onchange = () => file.files[0] && importFile(file.files[0]).catch((err) => alert(err.message));
   root.replaceChildren(
-    button('+ Tạo bài mới', () => edit()),
+    tabs('quizzes', reports?.length),
+    button('+ Tạo bài mới', () => edit(), { className: 'primary' }),
     act('Đồng bộ danh mục', async () => { await rebuildCatalog(); alert('Đã đồng bộ danh mục với các bài đã đăng.'); }),
     el('label', {}, 'Nhập JSON: ', file),
     ...quizzes.map((row) => {
@@ -86,7 +128,7 @@ async function list() {
       const change = async (body) => { await save(row.id, row.rev, body); await list(); };
       return el('section', { className: 'card' },
         rich('h2', row.quiz.title),
-        el('p', {}, `${row.quiz.subject} · ${row.quiz.topic} · ${row.quiz.questions.length} câu `,
+        el('p', {}, `${row.quiz.subject} · ${row.quiz.topic} · ${row.quiz.questions.length} câu · #${shortId(row.id)} `,
           el('span', { className: `status ${published ? 'live' : 'draft'}` }, published ? 'Đã đăng' : 'Bản nháp')),
         button('Sửa', () => edit(row)),
         button('Làm thử', () => practice(root, row.quiz, row.quiz.questions.length, () => list())),

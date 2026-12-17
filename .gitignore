@@ -2,3 +2,4 @@ node_modules/
 .firebase/
 *-firebase-adminsdk-*.json
 README.md
+firestore.rules

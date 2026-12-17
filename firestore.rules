@@ -36,6 +36,18 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // One report per user per quiz: the id is fixed, and a second write is an update, which is denied.
+    match /reports/{reportId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['quizId', 'reason', 'at'])
+        && request.resource.data.quizId is string
+        && reportId == request.resource.data.quizId + '_' + request.auth.uid
+        && get(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId)).data.status == 'published'
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+        && request.resource.data.at == request.time;
+      allow get, list, delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

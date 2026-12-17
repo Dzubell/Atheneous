@@ -14,6 +14,9 @@ export function math(node) {
   return node;
 }
 
+// Short form of the quiz document id, shown to students and admins.
+export const shortId = (id) => id.slice(0, 8);
+
 // Quiz text is always inserted as text nodes, never as HTML.
 export const rich = (tag, text, props = {}) => math(el(tag, props, text));
 
