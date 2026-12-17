@@ -1,16 +1,11 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut }
-  from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, runTransaction, writeBatch }
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-auth.js';
+import { collection, doc, getDocs, setDoc, runTransaction, writeBatch }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { validateQuiz, validateImport, SUBJECTS } from './quiz.js';
 import { el, button, math, rich, practice } from './ui.js';
-import { config } from './config.js';
+import { auth, db, isAdmin, signIn } from './account.js';
 
 const root = document.querySelector('main');
-const app = initializeApp(config.firebase);
-const auth = getAuth(app);
-const db = getFirestore(app);
 
 const CONFLICT = 'Bài vừa được người khác thay đổi. Hãy tải lại trang.';
 const withIds = (quiz) => ({ ...quiz, questions: quiz.questions.map((q) => ({ ...q, id: q.id ?? crypto.randomUUID() })) });
@@ -205,15 +200,12 @@ function edit(row) {
 const fail = (err) => root.replaceChildren(el('p', { role: 'alert' }, err.message));
 
 onAuthStateChanged(auth, async (user) => {
-  const bar = document.querySelector('#user');
   try {
-    bar.replaceChildren();
     if (!user)
       return root.replaceChildren(el('p', {}, 'Đăng nhập để quản lý bài.'),
-        button('Đăng nhập bằng Google', () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => alert(e.message))));
-    bar.append(el('span', {}, user.displayName ?? user.email), button('Đăng xuất', () => signOut(auth), { className: 'link' }));
+        button('Đăng nhập bằng Google', signIn));
     // The rules let a user read only their own admins/{uid}; the real check is in firestore.rules.
-    if (!(await getDoc(doc(db, 'admins', user.uid))).exists())
+    if (!(await isAdmin(user)))
       return root.replaceChildren(el('p', { role: 'alert' }, 'Tài khoản này chưa có quyền quản trị.'),
         el('p', {}, 'Gửi mã này cho chủ dự án: ', el('code', {}, user.uid)));
     await list();
