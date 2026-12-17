@@ -80,8 +80,8 @@ function home() {
       const tile = el('a', { className: 'tile', href: quizPath(q) },
         el('span', { className: 'badge' }, q.subject),
         el('span', { className: 'tile-title' }, q.title),
-        el('span', { className: 'tile-meta' }, q.topic),
-        el('span', { className: 'tile-cta' }, el('span', {}, `${q.count} câu`), el('span', {}, 'Làm bài →')));
+        el('span', { className: 'tile-meta' }, `${q.topic} · ${q.count} câu`),
+        el('span', { className: 'tile-cta' }, 'Làm bài →'));
       tile.dataset.subject = q.subject;
       nodes.push(tile);
       return nodes;
@@ -92,7 +92,6 @@ function home() {
   root.replaceChildren(
     el('div', { className: 'page-head' },
       el('div', {},
-        el('p', { className: 'eyebrow' }, 'Không gian ôn tập'),
         el('h1', {}, state.subject ? `Môn ${state.subject}` : 'Tất cả học phần'),
         el('p', { className: 'lead' }, 'Chọn môn học hoặc chủ đề để bắt đầu làm bài và xem chấm điểm tức thì.')),
       el('div', { className: 'metrics' },

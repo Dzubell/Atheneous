@@ -3,7 +3,9 @@
 Read before any UI change. Source of truth for values: `public/style.css`. Origin: the Atheneeous mockup (Tailwind); ported to plain CSS, no new dependency.
 
 ## Principles
-- Warm paper background, navy ink, amber accent. Flat: 1px borders, almost no shadow, no gradients.
+- Brand: parchment, Deep Academy Blue `#1a2b4c`, Ancient Gold `#c89d42`, Athenian Olive `#4a5d4e`. Flat: 1px borders, almost no shadow, no gradients.
+- Light theme follows the brand board. Dark theme keeps the earlier navy and amber.
+- Navy top bar with a gold rule; owl-and-book mark (`logo.png`, used as a CSS mask); favicon is the gold A (`icon.png`). No motto or tagline on pages.
 - Serif for titles, sans for text, mono for numbers.
 - Dark mode is required. Phone first (breakpoints 40rem, 52rem).
 
@@ -12,7 +14,7 @@ Read before any UI change. Source of truth for values: `public/style.css`. Origi
 |---|---|
 | `--bg`, `--surface`, `--surface-2`, `--line` | page, card, recessed area, border |
 | `--text`, `--muted` | main and secondary text |
-| `--primary` / `--on-primary` | main action: ink in light, amber in dark |
+| `--primary` / `--on-primary` | main action: academy blue in light, amber in dark |
 | `--accent`, `--accent-text`, `--accent-bg` | selection, focus, eyebrow, hover |
 | `--good`, `--bad`, `--info` (+ `-bg`) | correct, wrong, blue subjects |
 
