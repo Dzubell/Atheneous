@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atheneous · Luyện đề</title>
-<meta name="theme-color" content="#0055a4">
+<meta name="theme-color" content="#faf9f5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,600;6..72,700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
 <link rel="stylesheet" href="style.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
@@ -16,27 +16,16 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<input type="checkbox" id="nav-toggle" class="sr" aria-label="Mở menu">
-<div class="shell">
-  <aside class="side">
-    <a class="brand" href="./">Atheneous</a>
-    <small class="credit">developed by Dzubell T2K25</small>
-    <p class="side-label">Môn học</p>
-    <nav id="subjects" aria-label="Môn học"></nav>
-    <div class="side-foot">
-      <button type="button" class="nav-item" data-theme-toggle></button>
-      <a class="nav-item" href="admin.html">Quản lý bài</a>
-    </div>
-  </aside>
-  <label class="scrim" for="nav-toggle"></label>
-  <div class="content">
-    <div class="topbar">
-      <label class="menu-btn" for="nav-toggle">☰ Menu</label>
-      <span class="brand">Atheneous</span>
-      <button type="button" class="menu-btn" data-theme-toggle></button>
-    </div>
-    <main><p>Đang tải…</p></main>
+<header class="appbar">
+  <div class="appbar-in">
+    <a class="brand" href="./"><span>Atheneous<small>developed by Dzubell T2K25</small></span></a>
+    <nav class="tabs" aria-label="Điều hướng chính">
+      <a href="./" aria-current="page">Thư viện đề</a>
+      <a href="admin.html">Quản lý bài</a>
+    </nav>
+    <div class="tools"><button type="button" data-theme-toggle></button></div>
   </div>
-</div>
+</header>
+<main><p>Đang tải…</p></main>
 </body>
 </html>

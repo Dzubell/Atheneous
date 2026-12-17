@@ -3,7 +3,6 @@ import { el, button, rich, practice } from './ui.js';
 import { config } from './config.js';
 
 const root = document.querySelector('main');
-const nav = document.querySelector('#subjects');
 const state = { subject: '', topic: '', q: '' };
 let catalog = [];
 
@@ -18,32 +17,28 @@ async function getData(path) {
 
 const fail = () => root.replaceChildren(el('p', { role: 'alert' }, 'Không tải được dữ liệu.'), button('Thử lại', () => location.reload()));
 const vi = (a, b) => a.localeCompare(b, 'vi');
-const closeMenu = () => { document.querySelector('#nav-toggle').checked = false; };
 
-function drawNav() {
-  const item = (value, n) => {
-    const b = el('button', {
-      type: 'button', className: 'nav-item',
-      onclick: () => { state.subject = value; state.topic = ''; closeMenu(); home(); },
-    }, el('span', {}, value || 'Tất cả'), el('span', { className: 'count' }, String(n)));
-    if (state.subject === value) b.setAttribute('aria-current', 'page');
-    return b;
-  };
-  const subjects = [...new Set(catalog.map((q) => q.subject))].sort(vi);
-  nav.replaceChildren(item('', catalog.length), ...subjects.map((s) => item(s, catalog.filter((q) => q.subject === s).length)));
+// Filter pill with an optional count.
+function pill(label, pressed, onclick, n) {
+  const b = el('button', { type: 'button', className: 'chip', onclick }, label, n != null && el('span', { className: 'count' }, String(n)));
+  b.setAttribute('aria-pressed', String(pressed));
+  return b;
 }
 
+const metric = (label, n) => el('div', { className: 'metric' }, el('span', {}, label), el('strong', {}, String(n)));
+
 function home() {
-  drawNav();
+  const subjects = [...new Set(catalog.map((q) => q.subject))].sort(vi);
+  const pick = (subject) => () => { state.subject = subject; state.topic = ''; home(); };
+  const subjectPills = el('div', { className: 'segmented', role: 'group', ariaLabel: 'Môn học' },
+    pill('Tất cả', !state.subject, pick(''), catalog.length),
+    subjects.map((s) => pill(s, state.subject === s, pick(s), catalog.filter((q) => q.subject === s).length)));
   const search = el('input', { type: 'search', placeholder: 'Tìm bài…', ariaLabel: 'Tìm bài', value: state.q });
   const topics = [...new Set(catalog.filter((q) => !state.subject || q.subject === state.subject).map((q) => q.topic))].sort(vi);
-  const chips = el('div', { className: 'chips' }, ['', ...topics].map((t) => {
-    const b = el('button', { type: 'button', className: 'chip', textContent: t || 'Tất cả chủ đề', onclick: () => { state.topic = t; home(); } });
-    b.setAttribute('aria-pressed', String(state.topic === t));
-    return b;
-  }));
+  const chips = el('div', { className: 'chips', role: 'group', ariaLabel: 'Chủ đề' },
+    ['', ...topics].map((t) => pill(t || 'Tất cả chủ đề', state.topic === t, () => { state.topic = t; home(); })));
   const grid = el('div', { className: 'grid' });
-  const stats = el('span', { className: 'stats' });
+  const stats = el('p', { className: 'stats', role: 'status' });
 
   function draw() {
     const needle = fold(state.q);
@@ -55,15 +50,20 @@ function home() {
     let group;
     grid.replaceChildren(...found.flatMap((q) => {
       const heading = `${q.subject} · ${q.topic}`;
-      const nodes = heading === group ? [] : [el('h2', {}, heading)];
+      const nodes = [];
+      if (heading !== group) {
+        const h = el('h2', {}, heading);
+        h.dataset.subject = q.subject;
+        nodes.push(h);
+      }
       group = heading;
-      nodes.push(el('button', { type: 'button', className: 'tile', onclick: () => open(q.id).catch(fail) },
-        el('span', { className: 'tile-top' },
-          el('span', { className: 'badge', ariaHidden: 'true' }, q.subject.slice(0, 1).toUpperCase()),
-          el('span', { className: 'tile-count' }, `${q.count} câu`)),
+      const tile = el('button', { type: 'button', className: 'tile', onclick: () => open(q.id).catch(fail) },
+        el('span', { className: 'badge' }, q.subject),
         el('span', { className: 'tile-title' }, q.title),
         el('span', { className: 'tile-meta' }, q.topic),
-        el('span', { className: 'tile-cta' }, 'Bắt đầu ôn tập →')));
+        el('span', { className: 'tile-cta' }, el('span', {}, `${q.count} câu`), el('span', {}, 'Làm bài →')));
+      tile.dataset.subject = q.subject;
+      nodes.push(tile);
       return nodes;
     }));
     if (!found.length) grid.append(el('p', { className: 'empty' }, 'Không có bài phù hợp.'));
@@ -71,10 +71,16 @@ function home() {
   search.oninput = () => { state.q = search.value; draw(); };
   root.replaceChildren(
     el('div', { className: 'page-head' },
-      el('div', {}, el('p', { className: 'eyebrow' }, 'Kho bài luyện tập'), el('h1', {}, state.subject || 'Tất cả bài')),
-      stats),
-    el('div', { className: 'panel' }, el('div', { className: 'filters' }, search), chips),
-    grid);
+      el('div', {},
+        el('p', { className: 'eyebrow' }, 'Không gian ôn tập'),
+        el('h1', {}, state.subject ? `Môn ${state.subject}` : 'Tất cả học phần'),
+        el('p', { className: 'lead' }, 'Chọn môn học hoặc chủ đề để bắt đầu làm bài và xem chấm điểm tức thì.')),
+      el('div', { className: 'metrics' },
+        metric('Học phần', catalog.length),
+        metric('Câu hỏi', catalog.reduce((n, q) => n + q.count, 0)),
+        metric('Môn học', subjects.length))),
+    el('div', { className: 'filters' }, search, subjectPills),
+    chips, stats, grid);
   draw();
 }
 
