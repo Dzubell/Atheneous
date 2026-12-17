@@ -3,7 +3,7 @@ import { collection, doc, getDocs, setDoc, runTransaction, writeBatch }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { validateQuiz, validateImport, SUBJECTS } from './quiz.js';
 import { el, button, math, rich, practice, shortId } from './ui.js';
-import { auth, db, isAdmin, signIn } from './account.js';
+import { auth, db, isAdmin, goSignIn } from './account.js';
 
 const root = document.querySelector('main');
 
@@ -245,7 +245,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     if (!user)
       return root.replaceChildren(el('p', {}, 'Đăng nhập để quản lý bài.'),
-        button('Đăng nhập bằng Google', signIn));
+        button('Đăng nhập', goSignIn));
     // The rules let a user read only their own admins/{uid}; the real check is in firestore.rules.
     if (!(await isAdmin(user)))
       return root.replaceChildren(el('p', { role: 'alert' }, 'Tài khoản này chưa có quyền quản trị.'),

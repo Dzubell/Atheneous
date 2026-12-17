@@ -207,6 +207,12 @@ fieldset { margin: 0 0 1rem; padding: 0; border: 0; min-width: 0; }
 .ring > div { display: grid; place-items: center; width: 7.5rem; height: 7.5rem; border-radius: 50%; background: var(--surface); font: 600 var(--fs-xl) var(--mono); color: var(--good); }
 .result-card .score { margin: .5rem 0 1.5rem; font: 600 var(--fs-score)/1.1 var(--mono); }
 
+/* Sign-in form */
+.login form { text-align: left; }
+.login button { width: 100%; margin: .25rem 0; }
+.login .or { display: flex; align-items: center; gap: .75rem; color: var(--muted); font-size: var(--fs-xs); }
+.login .or::before, .login .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
 /* Admin list */
 main:has(> section.card) { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; align-items: flex-start; gap: 1rem; }
 main:has(> section.card) > :not(section) { flex: 0 0 auto; }
