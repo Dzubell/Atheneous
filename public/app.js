@@ -19,6 +19,8 @@ const fail = () => root.replaceChildren(el('p', { role: 'alert' }, 'Không tải
 // Loaded on demand so the catalog still works if the Firebase SDK does not.
 const flag = (id) => button('🚩', () => import('./account.js').then((m) => m.report(id)).catch((e) => alert(e.message)),
   { className: 'flag', title: 'Báo lỗi bài này', ariaLabel: 'Báo lỗi bài này' });
+const SLUGS = { 'Toán': 'math', 'Ngữ văn': 'literature', 'Tiếng Anh': 'english', 'Vật lí': 'physics', 'Hóa học': 'chemistry', 'Sinh học': 'biology', 'Lịch sử': 'history', 'Địa lí': 'geography', 'Giáo dục công dân': 'civics', 'Tin học': 'informatics' };
+const quizPath = (q) => `/${SLUGS[q.subject] ?? 'quiz'}/${shortId(q.id)}`;
 const vi = (a, b) => a.localeCompare(b, 'vi');
 
 // Filter pill with an optional count.
@@ -60,13 +62,13 @@ function home() {
         nodes.push(h);
       }
       group = heading;
-      const tile = el('button', { type: 'button', className: 'tile', onclick: () => open(q.id).catch(fail) },
+      const tile = el('a', { className: 'tile', href: quizPath(q) },
         el('span', { className: 'badge' }, q.subject),
         el('span', { className: 'tile-title' }, q.title),
-        el('span', { className: 'tile-meta' }, `${q.topic} · #${shortId(q.id)}`),
+        el('span', { className: 'tile-meta' }, q.topic),
         el('span', { className: 'tile-cta' }, el('span', {}, `${q.count} câu`), el('span', {}, 'Làm bài →')));
       tile.dataset.subject = q.subject;
-      nodes.push(el('div', { className: 'tile-wrap' }, tile, flag(q.id)));
+      nodes.push(tile);
       return nodes;
     }));
     if (!found.length) grid.append(el('p', { className: 'empty' }, 'Không có bài phù hợp.'));
@@ -87,25 +89,33 @@ function home() {
   draw();
 }
 
+const goHome = () => location.assign('/');
+const gone = () => root.replaceChildren(el('p', {}, 'Bài này không còn nữa.'), button('Quay lại', goHome));
+
 async function open(id) {
   const quiz = await getData(`quizzes/${encodeURIComponent(id)}`);
-  const back = () => home();
-  if (!quiz) return root.replaceChildren(el('p', {}, 'Bài này không còn nữa.'), button('Quay lại', back));
+  if (!quiz) return gone();
   const max = quiz.questions.length;
-  const count = (n, label) => el('button', { type: 'button', className: 'count-block', disabled: n > max, onclick: () => practice(root, quiz, n, back) },
-    el('strong', {}, label ?? String(n)), el('span', {}, 'câu'));
-  root.replaceChildren(
-    button('← Quay lại', back, { className: 'link' }),
-    el('div', { className: 'card setup' },
-      rich('h2', quiz.title),
-      el('p', { className: 'meta' }, `${quiz.subject} · ${quiz.topic} · ${max} câu · #${shortId(id)}`),
-      flag(id),
-      el('p', {}, 'Chọn số câu:'),
-      el('div', { className: 'counts' }, count(15), count(25), count(max, `Tất cả (${max})`))),
-  );
+  const setup = () => {
+    const count = (n, label) => el('button', { type: 'button', className: 'count-block', disabled: n > max, onclick: () => practice(root, quiz, n, setup) },
+      el('strong', {}, label ?? String(n)), el('span', {}, 'câu'));
+    root.replaceChildren(
+      el('div', { className: 'practice-top' }, button('← Quay lại', goHome, { className: 'link' }), flag(id)),
+      el('div', { className: 'card setup' },
+        rich('h2', quiz.title),
+        el('p', { className: 'meta' }, `${quiz.subject} · ${quiz.topic} · ${max} câu`),
+        el('p', {}, 'Chọn số câu:'),
+        el('div', { className: 'counts' }, count(15), count(25), count(max, `Tất cả (${max})`))),
+    );
+  };
+  setup();
 }
 
 (async () => {
   catalog = (await getData('catalog/published')) ?? [];
-  home();
+  // Quiz address: /<subject>/<short id>. Only the id is looked up.
+  const [, short] = location.pathname.match(/^\/[a-z]+\/([\w-]{8,})\/?$/) ?? [];
+  if (!short) return home();
+  const entry = catalog.find((q) => q.id.startsWith(short));
+  return entry ? open(entry.id) : gone();
 })().catch(fail);
