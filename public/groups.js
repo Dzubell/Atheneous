@@ -229,6 +229,8 @@ onAuthStateChanged(auth, async (user) => {
   try {
     if (!user) return page(el('p', {}, 'Đăng nhập để tạo hoặc vào nhóm.'), button('Đăng nhập', goSignIn));
     const gid = new URLSearchParams(location.search).get('g');
-    await (gid && /^\w+$/.test(gid) ? show(gid) : list());
+    // Firestore document IDs may contain hyphens and other punctuation.
+    // Treat the query value as an opaque ID; Firestore applies access rules.
+    await (gid ? show(gid) : list());
   } catch (err) { fail(err); }
 });
