@@ -28,60 +28,161 @@ service cloud.firestore {
     function groupPath(gid) {
       return /databases/$(database)/documents/groups/$(gid);
     }
+    function memberPath(gid, uid) {
+      return /databases/$(database)/documents/groups/$(gid)/members/$(uid);
+    }
     function isMember(gid) {
-      return isSignedIn() && exists(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid));
+      return isSignedIn() && exists(memberPath(gid, request.auth.uid));
     }
     function role(gid) {
-      return get(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid)).data.role;
+      return get(memberPath(gid, request.auth.uid)).data.role;
+    }
+    function isStaff(gid) {
+      return isMember(gid) && role(gid) in ['owner', 'mod'];
     }
     function isGroupOwner(gid) {
       return isSignedIn() && get(groupPath(gid)).data.ownerId == request.auth.uid;
     }
+    function validGroup(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 60
+        && d.bio is string && d.bio.size() <= 200
+        && d.privacy in ['public', 'private'];
+    }
+    function votePath(gid, pid) {
+      return /databases/$(database)/documents/groups/$(gid)/votes/$(pid + '_' + request.auth.uid);
+    }
 
     match /groups/{gid} {
-      allow get: if isMember(gid);
+      allow get: if resource.data.privacy == 'public' || isMember(gid);
+      // Discovery: the query must filter on privacy == 'public'.
+      allow list: if resource.data.privacy == 'public';
       allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'code'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
-        && request.resource.data.code is string && request.resource.data.code.matches('^[0-9a-f]{10}$')
-        && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.groupId == gid;
-      // Only the invite code can change.
+        && request.resource.data.keys().hasOnly(['name', 'bio', 'privacy', 'ownerId'])
+        && validGroup(request.resource.data);
       allow update: if isSignedIn() && resource.data.ownerId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
-        && request.resource.data.code is string && request.resource.data.code.matches('^[0-9a-f]{10}$')
-        && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.groupId == gid;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'bio', 'privacy'])
+        && validGroup(request.resource.data);
       allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
       match /members/{uid} {
         allow get: if isSignedIn() && (request.auth.uid == uid || isMember(gid));
         allow list: if isMember(gid);
-        // Join with a live invite code, or become owner of a group created in the same batch.
+        // Join a public group, or a private one with a live invite code. The owner doc is created with the group.
         allow create: if isSignedIn() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'code'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'role'])
           && request.resource.data.uid == uid
           && request.resource.data.name is string
           && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
-          && ((request.resource.data.role == 'member'
-              && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.groupId == gid)
-            || (request.resource.data.role == 'owner' && getAfter(groupPath(gid)).data.ownerId == uid));
-        allow update: if isGroupOwner(gid) && request.auth.uid != uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
-          && request.resource.data.role in ['mod', 'member'];
+          && ((request.resource.data.role == 'owner' && getAfter(groupPath(gid)).data.ownerId == uid)
+            || (request.resource.data.role == 'member'
+              && (get(groupPath(gid)).data.privacy == 'public'
+                || get(/databases/$(database)/documents/invites/$(request.resource.data.get('code', ''))).data.groupId == gid)));
+        allow update: if isSignedIn() && (
+          // Own last-message time, for the gap between two chat messages.
+          (request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMsgAt'])
+            && request.resource.data.lastMsgAt == request.time)
+          // Owner: roles and muting of anyone else.
+          || (isGroupOwner(gid) && request.auth.uid != uid
+            && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+                && request.resource.data.role in ['mod', 'member'])
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['muted'])
+                && request.resource.data.muted is bool)))
+          // Mod: muting plain members.
+          || (isMember(gid) && role(gid) == 'mod' && resource.data.role == 'member'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['muted'])
+            && request.resource.data.muted is bool));
         // Owner removes anyone; others leave; a mod removes plain members.
         allow delete: if isGroupOwner(gid)
           || (isSignedIn() && request.auth.uid == uid && resource.data.role != 'owner')
           || (isMember(gid) && role(gid) == 'mod' && resource.data.role == 'member');
       }
 
+      // The invite code lives here so public groups can be read without leaking it.
+      match /secret/{doc} {
+        allow read: if isStaff(gid);
+        allow create, update: if isSignedIn() && doc == 'invite'
+          && getAfter(groupPath(gid)).data.ownerId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['code'])
+          && request.resource.data.code is string && request.resource.data.code.matches('^[0-9a-f]{10}$');
+        allow delete: if isGroupOwner(gid);
+      }
+
       match /quizzes/{quizId} {
         allow read: if isMember(gid);
-        allow create: if isMember(gid) && role(gid) in ['owner', 'mod']
+        allow create: if isStaff(gid)
           && request.resource.data.keys().hasOnly(['postedBy', 'data'])
           && request.resource.data.postedBy == request.auth.uid
           && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
-        allow delete: if isMember(gid)
-          && (role(gid) == 'owner' || (role(gid) == 'mod' && resource.data.postedBy == request.auth.uid));
+        allow delete: if isGroupOwner(gid)
+          || (isMember(gid) && role(gid) == 'mod' && resource.data.postedBy == request.auth.uid);
+      }
+
+      match /posts/{pid} {
+        allow read: if isMember(gid);
+        allow create: if isStaff(gid)
+          && request.resource.data.keys().hasOnly(['title', 'body', 'authorId', 'authorName', 'createdAt', 'score', 'pinned', 'quizId'])
+          && request.resource.data.keys().hasAll(['title', 'body', 'authorId', 'authorName', 'createdAt', 'score', 'pinned'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 100
+          && request.resource.data.body is string
+          && request.resource.data.body.size() >= 1 && request.resource.data.body.size() <= 2000
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 80
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.score == 0 && request.resource.data.pinned == false
+          && request.resource.data.get('quizId', '') is string;
+        allow update: if
+          // Pin.
+          (isStaff(gid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned'])
+            && request.resource.data.pinned is bool)
+          // Score: must move by exactly the change of this user's vote, written in the same batch.
+          || (isMember(gid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score'])
+            && request.resource.data.score == resource.data.score
+              + (existsAfter(votePath(gid, pid)) ? getAfter(votePath(gid, pid)).data.v : 0)
+              - (exists(votePath(gid, pid)) ? get(votePath(gid, pid)).data.v : 0));
+        allow delete: if isGroupOwner(gid)
+          || (isMember(gid) && role(gid) == 'mod' && resource.data.authorId == request.auth.uid);
+      }
+
+      // Flat, one doc per user and post. Each user lists only their own.
+      match /votes/{vid} {
+        allow read: if isMember(gid) && resource.data.uid == request.auth.uid;
+        allow create, update: if isMember(gid)
+          && request.resource.data.keys().hasOnly(['postId', 'uid', 'v'])
+          && request.resource.data.keys().hasAll(['postId', 'uid', 'v'])
+          && request.resource.data.uid == request.auth.uid
+          && vid == request.resource.data.postId + '_' + request.auth.uid
+          && request.resource.data.v in [1, -1]
+          && getAfter(/databases/$(database)/documents/groups/$(gid)/posts/$(request.resource.data.postId)).data.score
+            == get(/databases/$(database)/documents/groups/$(gid)/posts/$(request.resource.data.postId)).data.score
+              + request.resource.data.v - (resource == null ? 0 : resource.data.v);
+        allow delete: if isMember(gid) && resource.data.uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/groups/$(gid)/posts/$(resource.data.postId)).data.score
+            == get(/databases/$(database)/documents/groups/$(gid)/posts/$(resource.data.postId)).data.score - resource.data.v;
+      }
+
+      match /messages/{mid} {
+        allow read: if isMember(gid);
+        // At most 100 characters, 3 seconds after the sender's previous message, never while muted.
+        allow create: if isMember(gid)
+          && !get(memberPath(gid, request.auth.uid)).data.get('muted', false)
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'at'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'text', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 100
+          && request.resource.data.at == request.time
+          && getAfter(memberPath(gid, request.auth.uid)).data.lastMsgAt == request.time
+          && (get(memberPath(gid, request.auth.uid)).data.get('lastMsgAt', null) == null
+            || request.time > get(memberPath(gid, request.auth.uid)).data.lastMsgAt + duration.value(3, 's'));
+        // Staff delete anything. Anyone in the group may clear messages older than 7 days.
+        allow delete: if isGroupOwner(gid) || isStaff(gid)
+          || (isMember(gid) && request.time > resource.data.at + duration.value(7, 'd'));
       }
     }
 
@@ -90,7 +191,7 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.keys().hasOnly(['groupId'])
         && getAfter(groupPath(request.resource.data.groupId)).data.ownerId == request.auth.uid
-        && getAfter(groupPath(request.resource.data.groupId)).data.code == code;
+        && getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/secret/invite).data.code == code;
       allow delete: if isGroupOwner(resource.data.groupId);
     }
 

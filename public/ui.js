@@ -9,6 +9,23 @@ export function el(tag, props = {}, ...children) {
 
 export const button = (label, onclick, props = {}) => el('button', { type: 'button', textContent: label, onclick, ...props });
 
+// replaceChildren that skips false and null, so `cond && el(...)` is safe.
+export const fill = (node, ...kids) => node.replaceChildren(...kids.flat().filter((c) => c != null && c !== false));
+
+// Runs an action once, disabling its button and reporting failures.
+export const act = (label, fn, props) => button(label, async (e) => {
+  e.target.disabled = true;
+  try { await fn(); } catch (err) { alert(err.message); }
+  e.target.disabled = false;
+}, props);
+
+// One-of filter button; state via aria-pressed.
+export function chip(label, pressed, onclick) {
+  const b = button(label, onclick, { className: 'chip' });
+  b.setAttribute('aria-pressed', String(pressed));
+  return b;
+}
+
 export function math(node) {
   window.renderMathInElement?.(node, { delimiters: [{ left: '$', right: '$', display: false }], throwOnError: false, trust: false });
   return node;

@@ -138,6 +138,13 @@ function nameForm(user) {
   return form;
 }
 
+// The name other people see: display name, else full name, else the start of the email.
+export async function myName() {
+  const user = auth.currentUser;
+  const profile = (await getDoc(doc(db, 'users', user.uid))).data();
+  return (profile?.displayName || user.displayName || user.email.split('@')[0]).slice(0, 80);
+}
+
 let saving = Promise.resolve();
 const scoreRef = (quizId) => doc(db, 'scores', auth.currentUser.uid, 'quizzes', quizId);
 

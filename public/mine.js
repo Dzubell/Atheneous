@@ -2,7 +2,7 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.9.0/fi
 import { collection, doc, runTransaction, writeBatch }
   from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-firestore.js';
 import { validateQuiz, validateImport, SUBJECTS } from './quiz.js';
-import { el, button, math, rich, practice, shortId } from './ui.js';
+import { el, button, act, math, rich, practice, shortId } from './ui.js';
 import { auth, db, goSignIn, myQuizzes } from './account.js';
 
 const root = document.querySelector('main');
@@ -29,15 +29,6 @@ async function save(id, rev, quiz) {
     if (quiz) tx.update(ref, { data: JSON.stringify(withIds(quiz)), rev: rev + 1 });
     else tx.delete(ref);
   });
-}
-
-// Runs an action once, disabling its button and reporting failures.
-function act(label, fn, props) {
-  return button(label, async (e) => {
-    e.target.disabled = true;
-    try { await fn(); } catch (err) { alert(err.message); }
-    e.target.disabled = false;
-  }, props);
 }
 
 async function list() {

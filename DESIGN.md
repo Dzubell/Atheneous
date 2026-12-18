@@ -25,6 +25,7 @@ Radius: `--r-sm` badges, `--r-md` controls, `--r-lg` cards. Type: `--serif` News
 - `.page-head` with `.eyebrow`, `h1`, `.lead`, `.metrics > .metric`.
 - `.segmented` of `.chip` (one-of filter); `.chips` of `.chip` (pills). State via `aria-pressed`.
 - `.tile` (quiz card), `.card` (generic panel), `.option`, `.result.good|bad|partial`.
+- Group pages: one centered column `.panel` (44rem) holding `.stack` blocks; blog post `.post` with `.votes`; chat `.chat-log` + `.chat-form`.
 - Subject colour: set `data-subject` on the element. New subject: add it to the selector list in `style.css`.
 
 ## Rules
