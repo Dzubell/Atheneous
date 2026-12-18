@@ -126,6 +126,9 @@ label input:not([type=radio], [type=checkbox], [type=file]), label textarea, lab
 .chips .chip[aria-pressed=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-text); }
 .segmented .chip { background: none; border-color: transparent; border-radius: var(--r-sm); }
 .segmented .chip[aria-pressed=true] { background: var(--primary); color: var(--on-primary); }
+.tabs { width: fit-content; margin: 1rem auto 0; }
+.tabs a.chip { display: flex; align-items: center; min-height: var(--tap); text-decoration: none; }
+.tabs a.chip[aria-current=page] { background: var(--primary); color: var(--on-primary); }
 .chip .count { font-family: var(--mono); opacity: .75; }
 .stats { margin: 1rem 0 0; font: 500 var(--fs-xs) var(--mono); color: var(--muted); }
 
@@ -255,3 +258,4 @@ pre { margin: .5rem 0; padding: .75rem; white-space: pre-wrap; background: var(-
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 @media print { .appbar, button { display: none !important; } }
+main a:not(.tile) { color: var(--accent-text); }

@@ -21,6 +21,83 @@ service cloud.firestore {
         && request.resource.data.rev == resource.data.rev + 1;
     }
 
+    // Groups. Roles: owner, mod, member. Posted quizzes are copies, so private quizzes stay private.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function groupPath(gid) {
+      return /databases/$(database)/documents/groups/$(gid);
+    }
+    function isMember(gid) {
+      return isSignedIn() && exists(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid));
+    }
+    function role(gid) {
+      return get(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid)).data.role;
+    }
+    function isGroupOwner(gid) {
+      return isSignedIn() && get(groupPath(gid)).data.ownerId == request.auth.uid;
+    }
+
+    match /groups/{gid} {
+      allow get: if isMember(gid);
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'code'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.code is string && request.resource.data.code.matches('^[0-9a-f]{10}$')
+        && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.groupId == gid;
+      // Only the invite code can change.
+      allow update: if isSignedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
+        && request.resource.data.code is string && request.resource.data.code.matches('^[0-9a-f]{10}$')
+        && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.groupId == gid;
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /members/{uid} {
+        allow get: if isSignedIn() && (request.auth.uid == uid || isMember(gid));
+        allow list: if isMember(gid);
+        // Join with a live invite code, or become owner of a group created in the same batch.
+        allow create: if isSignedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'code'])
+          && request.resource.data.uid == uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
+          && ((request.resource.data.role == 'member'
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.groupId == gid)
+            || (request.resource.data.role == 'owner' && getAfter(groupPath(gid)).data.ownerId == uid));
+        allow update: if isGroupOwner(gid) && request.auth.uid != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && request.resource.data.role in ['mod', 'member'];
+        // Owner removes anyone; others leave; a mod removes plain members.
+        allow delete: if isGroupOwner(gid)
+          || (isSignedIn() && request.auth.uid == uid && resource.data.role != 'owner')
+          || (isMember(gid) && role(gid) == 'mod' && resource.data.role == 'member');
+      }
+
+      match /quizzes/{quizId} {
+        allow read: if isMember(gid);
+        allow create: if isMember(gid) && role(gid) in ['owner', 'mod']
+          && request.resource.data.keys().hasOnly(['postedBy', 'data'])
+          && request.resource.data.postedBy == request.auth.uid
+          && request.resource.data.data is string && request.resource.data.data.size() <= 950000;
+        allow delete: if isMember(gid)
+          && (role(gid) == 'owner' || (role(gid) == 'mod' && resource.data.postedBy == request.auth.uid));
+      }
+    }
+
+    // The code is the secret: get by exact code only, never list.
+    match /invites/{code} {
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.keys().hasOnly(['groupId'])
+        && getAfter(groupPath(request.resource.data.groupId)).data.ownerId == request.auth.uid
+        && getAfter(groupPath(request.resource.data.groupId)).data.code == code;
+      allow delete: if isGroupOwner(resource.data.groupId);
+    }
+
+    match /users/{uid}/groups/{gid} {
+      allow read, write: if isOwner(uid);
+    }
+
     // Names. displayName may change once in 7 days; every write needs a sign-in from the last 5 minutes.
     match /users/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;

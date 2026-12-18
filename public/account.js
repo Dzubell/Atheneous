@@ -184,7 +184,6 @@ onAuthStateChanged(auth, async (user) => {
   profile = data;
   const menu = el('div', { className: 'menu', id: 'account-menu', popover: 'auto' },
     el('a', { href: 'account.html' }, 'Hồ sơ'),
-    el('a', { href: 'mine.html' }, 'Bài của tôi'),
     button('Đăng xuất', () => signOut(auth)));
   const toggle = button('', null, { className: 'avatar', ariaLabel: `Tài khoản ${nameOf(user)}` });
   toggle.popoverTargetElement = menu;

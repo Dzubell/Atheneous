@@ -21,7 +21,7 @@ Read before any UI change. Source of truth for values: `public/style.css`. Origi
 Radius: `--r-sm` badges, `--r-md` controls, `--r-lg` cards. Type: `--serif` Newsreader, `--font` Inter, `--mono` JetBrains Mono.
 
 ## Components (reuse these classes)
-- `header.appbar` > `.brand` + `.tools`: every page. Navigation and account actions live in the avatar menu (`account.js`: `.avatar`, `.menu`).
+- `header.appbar` > `.brand` + `.tools`: every page. Page tabs are `nav.segmented.tabs` under the bar; account actions live in the avatar menu (`account.js`: `.avatar`, `.menu`).
 - `.page-head` with `.eyebrow`, `h1`, `.lead`, `.metrics > .metric`.
 - `.segmented` of `.chip` (one-of filter); `.chips` of `.chip` (pills). State via `aria-pressed`.
 - `.tile` (quiz card), `.card` (generic panel), `.option`, `.result.good|bad|partial`.
