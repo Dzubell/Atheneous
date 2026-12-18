@@ -38,6 +38,7 @@ async function list() {
   root.replaceChildren(
     button('+ Tạo bài mới', () => edit(), { className: 'primary' }),
     el('label', {}, 'Nhập JSON: ', file),
+    button('Hướng dẫn JSON', () => window.open('guide.html', '_blank')),
     ...quizzes.map((row) => el('section', { className: 'card' },
       rich('h2', row.quiz.title),
       el('p', {}, `${row.quiz.subject} · ${row.quiz.topic} · ${row.quiz.questions.length} câu · #${shortId(row.id)}`),

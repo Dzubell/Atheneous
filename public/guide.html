@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn tạo file JSON</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Tạo file JSON từ tài liệu</h1></header>
+<main>
+<ol>
+<li>Mở một AI chat (Claude, ChatGPT, Gemini…).</li>
+<li>Đính kèm tài liệu của bạn (PDF, Word, ảnh đề…) hoặc dán nội dung vào.</li>
+<li>Sao chép prompt bên dưới và gửi cho AI.</li>
+<li>Lưu kết quả thành file có đuôi <code>.json</code> (mã hóa UTF-8).</li>
+<li>Quay lại trang "Bài của tôi", chọn file ở ô "Nhập JSON". Hệ thống sẽ báo lỗi (nếu có) và cho xem trước trước khi bạn bấm Lưu.</li>
+</ol>
+
+<h2>Prompt</h2>
+<button type="button" id="copy">Sao chép prompt</button>
+<pre id="prompt">Hãy chuyển tài liệu tôi cung cấp thành đề trắc nghiệm, và chỉ trả về MỘT khối JSON hợp lệ (không giải thích thêm, không chú thích) theo đúng định dạng sau:
+
+{
+  "schemaVersion": 1,
+  "quizzes": [
+    {
+      "title": "Tên bài",
+      "subject": "Toán",
+      "topic": "Chủ đề",
+      "trueFalseScoring": "tiered",
+      "questions": [
+        {
+          "type": "multiple_choice",
+          "text": "Giải $2x = 6$.",
+          "choices": ["$x = 2$", "$x = 3$", "$x = 4$", "$x = 6$"],
+          "answer": 1,
+          "explanation": "Chia hai vế cho 2."
+        },
+        {
+          "type": "true_false_4",
+          "text": "Cho hàm số $y = 2x + 1$.",
+          "statements": [
+            { "text": "Hệ số góc bằng 2.", "answer": true },
+            { "text": "Đồ thị đi qua $(0; 0)$.", "answer": false },
+            { "text": "Đồ thị đi qua $(1; 3)$.", "answer": true },
+            { "text": "Hàm số nghịch biến.", "answer": false }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+Quy tắc:
+- Viết hoàn toàn bằng tiếng Việt.
+- "type" chỉ là "multiple_choice" hoặc "true_false_4".
+- multiple_choice: có 2 đến 6 lựa chọn; "answer" là vị trí (bắt đầu từ 0) của đáp án đúng; không ghi "A.", "B." vào đầu lựa chọn.
+- true_false_4: có đúng 4 ý trong "statements", mỗi ý có "answer" là true hoặc false.
+- "subject" chỉ được là một trong: Toán, Ngữ văn, Tiếng Anh, Vật lí, Hóa học, Sinh học, Lịch sử, Địa lí, Giáo dục công dân, Tin học (viết đúng chính tả và dấu).
+- "title", "topic" và "text" không được để trống. "explanation" không bắt buộc, có thể bỏ nếu không có.
+- "trueFalseScoring" là "tiered" hoặc "per_statement"; nếu không rõ thì dùng "tiered".
+- Công thức toán viết bằng LaTeX giữa dấu $...$, và mọi dấu gạch chéo ngược phải viết đôi trong JSON, ví dụ "$\\frac{1}{2}$".
+- Chỉ dùng nội dung có trong tài liệu, không bịa thêm câu hỏi. Nếu cần nhiều bài, thêm nhiều phần tử vào "quizzes".
+- Mỗi bài tối đa 200 câu.</pre>
+<p><a href="mine.html">← Quay lại bài của tôi</a></p>
+</main>
+<script>
+document.getElementById('copy').onclick = async (e) => {
+  await navigator.clipboard.writeText(document.getElementById('prompt').textContent);
+  e.target.textContent = 'Đã sao chép ✓';
+};
+</script>
+</body>
+</html>

@@ -1,1 +1,1 @@
-{ "cleanUrls": false, "rewrites": [{ "source": "/:subject/:id", "destination": "/index.html" }] }
+{ "rewrites": [{ "source": "/:subject/:id", "destination": "/index.html" }] }
