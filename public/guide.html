@@ -3,23 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hướng dẫn tạo file JSON</title>
+<title>Atheneous · Hướng dẫn tạo file JSON</title>
+<meta name="theme-color" content="#1a2b4c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,600;6..72,700&display=swap">
+<link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body>
-<header><h1>Tạo file JSON từ tài liệu</h1></header>
+<header class="appbar">
+  <div class="appbar-in">
+    <a class="brand" href="./"><span>Atheneous<small>developed by Dzubell T2K25</small></span></a>
+    <div class="tools"><button type="button" data-theme-toggle></button></div>
+  </div>
+</header>
+<nav class="segmented tabs" aria-label="Trang"><a class="chip" href="/">Luyện đề</a><a class="chip" href="/mine.html" aria-current="page">Bài của tôi</a><a class="chip" href="/groups.html">Nhóm</a></nav>
 <main>
-<ol>
-<li>Mở một AI chat (Claude, ChatGPT, Gemini…).</li>
-<li>Đính kèm tài liệu của bạn (PDF, Word, ảnh đề…) hoặc dán nội dung vào.</li>
-<li>Sao chép prompt bên dưới và gửi cho AI.</li>
-<li>Lưu kết quả thành file có đuôi <code>.json</code> (mã hóa UTF-8).</li>
-<li>Quay lại trang "Bài của tôi", chọn file ở ô "Nhập JSON". Hệ thống sẽ báo lỗi (nếu có) và cho xem trước trước khi bạn bấm Lưu.</li>
-</ol>
-
-<h2>Prompt</h2>
-<button type="button" id="copy">Sao chép prompt</button>
-<pre id="prompt">Hãy chuyển tài liệu tôi cung cấp thành đề trắc nghiệm, và chỉ trả về MỘT khối JSON hợp lệ (không giải thích thêm, không chú thích) theo đúng định dạng sau:
+<div class="panel">
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">Bài của tôi</p>
+      <h1>Tạo file JSON từ tài liệu</h1>
+      <p class="lead">Nhờ AI chuyển đề của bạn thành file JSON, rồi nhập vào trang "Bài của tôi".</p>
+    </div>
+  </div>
+  <section class="card">
+    <h2>Các bước</h2>
+    <ol>
+      <li>Mở một AI chat (Claude, ChatGPT, Gemini…).</li>
+      <li>Đính kèm tài liệu của bạn (PDF, Word, ảnh đề…) hoặc dán nội dung vào.</li>
+      <li>Sao chép prompt bên dưới và gửi cho AI.</li>
+      <li>Lưu kết quả thành file có đuôi <code>.json</code> (mã hóa UTF-8).</li>
+      <li>Quay lại trang "Bài của tôi", chọn file ở ô "Nhập JSON". Hệ thống sẽ báo lỗi (nếu có) và cho xem trước trước khi bạn bấm Lưu.</li>
+    </ol>
+  </section>
+  <section class="card">
+    <h2>Prompt</h2>
+    <button type="button" id="copy" class="primary">Sao chép prompt</button>
+    <pre id="prompt">Hãy chuyển tài liệu tôi cung cấp thành đề trắc nghiệm, và chỉ trả về MỘT khối JSON hợp lệ (không giải thích thêm, không chú thích) theo đúng định dạng sau:
 
 {
   "schemaVersion": 1,
@@ -63,7 +86,9 @@ Quy tắc:
 - Công thức toán viết bằng LaTeX giữa dấu $...$, và mọi dấu gạch chéo ngược phải viết đôi trong JSON, ví dụ "$\\frac{1}{2}$".
 - Chỉ dùng nội dung có trong tài liệu, không bịa thêm câu hỏi. Nếu cần nhiều bài, thêm nhiều phần tử vào "quizzes".
 - Mỗi bài tối đa 200 câu.</pre>
-<p><a href="mine.html">← Quay lại bài của tôi</a></p>
+  </section>
+  <a href="mine.html">← Quay lại Bài của tôi</a>
+</div>
 </main>
 <script>
 document.getElementById('copy').onclick = async (e) => {
